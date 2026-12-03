@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
   font-family: 'Inter', sans-serif;
@@ -15,48 +15,64 @@
   box-sizing: border-box;
 }
 
+html,
+body,
+#app {
+  width: 100%;
+  min-height: 100%;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
   overflow: hidden;
-}
-
-#app {
-  width: 100%;
-  min-height: 100vh;
+  background: #101820;
 }
 
 .game-menu {
-  min-height: 100vh;
   position: relative;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 35px 7%;
+  padding: 38px 8%;
   overflow: hidden;
+
   background:
-    linear-gradient(90deg, rgba(7, 17, 25, 0.96), rgba(7, 17, 25, 0.55)),
-    linear-gradient(0deg, #101820, transparent),
-    radial-gradient(ellipse at 75% 45%, #405c69, #172b36 65%, #101820);
+    linear-gradient(
+      90deg,
+      rgba(10, 22, 30, 0.97) 0%,
+      rgba(10, 22, 30, 0.85) 45%,
+      rgba(10, 22, 30, 0.35) 100%
+    ),
+    radial-gradient(
+      circle at 80% 45%,
+      #426875,
+      #193642 45%,
+      #101820 85%
+    );
 }
+
+/* Background grid */
 
 .game-menu::before {
   content: '';
   position: absolute;
   inset: 0;
-  opacity: 0.15;
   background-image:
-    linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px);
-  background-size: 55px 55px;
+    linear-gradient(rgba(118, 198, 193, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(118, 198, 193, 0.07) 1px, transparent 1px);
+  background-size: 60px 60px;
   mask-image: linear-gradient(to right, transparent, black);
   pointer-events: none;
 }
 
+/* Header */
+
 .top-bar,
 .bottom-bar {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -64,9 +80,10 @@ body {
 
 .logo {
   font-family: 'Orbitron', sans-serif;
-  font-size: 24px;
+  font-size: 23px;
   font-weight: 800;
-  letter-spacing: 3px;
+  letter-spacing: 4px;
+  color: #ffffff;
 }
 
 .logo span {
@@ -74,31 +91,38 @@ body {
 }
 
 .version {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: #8ca3ad;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #91aab3;
+  border: 1px solid rgba(118, 198, 193, 0.3);
+  padding: 9px 14px;
 }
+
+/* Main content */
 
 .hero-content {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   max-width: 750px;
-  margin-left: 5%;
+  margin-left: 4%;
+  animation: fadeIn 1s ease;
 }
 
 .subtitle {
   color: #76c6c1;
-  font-size: 12px;
-  letter-spacing: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 5px;
   margin-bottom: 25px;
 }
 
 h1 {
   font-family: 'Orbitron', sans-serif;
-  font-size: clamp(42px, 7vw, 82px);
+  font-size: clamp(45px, 7vw, 85px);
   line-height: 1.15;
-  letter-spacing: 2px;
   font-weight: 800;
+  letter-spacing: 2px;
+  color: #ffffff;
 }
 
 h1 span {
@@ -106,25 +130,32 @@ h1 span {
 }
 
 .description {
-  color: #a7b6bd;
-  max-width: 420px;
-  line-height: 1.8;
-  margin-top: 25px;
+  color: #b1c0c6;
+  max-width: 430px;
   font-size: 15px;
+  line-height: 1.9;
+  font-weight: 300;
+  margin-top: 25px;
 }
+
+/* Start button */
 
 #start-button {
   margin-top: 38px;
-  padding: 17px 30px;
+  padding: 18px 30px;
+  min-width: 245px;
+
   background: #76c6c1;
   color: #101820;
-  border: none;
+
+  border: 1px solid #76c6c1;
   font-family: 'Orbitron', sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 2px;
+
   cursor: pointer;
-  transition: 0.25s;
+  transition: all 0.3s ease;
 }
 
 #start-button span {
@@ -133,25 +164,45 @@ h1 span {
 }
 
 #start-button:hover {
-  background: #ffffff;
+  background: transparent;
+  color: #76c6c1;
   transform: translateY(-3px);
+  box-shadow: 0 8px 30px rgba(118, 198, 193, 0.15);
 }
 
+/* Footer */
+
 .bottom-bar {
-  border-top: 1px solid rgba(255,255,255,0.15);
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
   padding-top: 22px;
   color: #76c6c1;
   font-family: 'Orbitron', sans-serif;
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 2px;
 }
 
 .bottom-bar span {
-  color: #82949c;
+  color: #91aab3;
   margin-left: 8px;
   font-family: 'Inter', sans-serif;
-  font-size: 10px;
+  font-size: 9px;
 }
+
+/* Animation */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile */
 
 @media (max-width: 600px) {
   .game-menu {
@@ -168,9 +219,8 @@ h1 span {
   }
 
   .bottom-bar {
-    gap: 12px;
+    gap: 15px;
     flex-wrap: wrap;
-    font-size: 9px;
   }
 
   .bottom-bar span {
