@@ -14,6 +14,9 @@ export class GameWorld {
   private moveSpeed = 8
   private runSpeed = 14
 
+  private obstacles: THREE.Box3[] = []
+  private worldLimit = 65
+
   private animationFrameId = 0
 
   constructor(container: HTMLElement) {
@@ -114,7 +117,7 @@ export class GameWorld {
   }
 
   private updateMovement(delta: number) {
-    const direction = new THREE.Vector3()
+      const direction = new THREE.Vector3()
 
     const forward = new THREE.Vector3(
       -Math.sin(this.yaw),
@@ -128,36 +131,44 @@ export class GameWorld {
       -Math.sin(this.yaw)
     )
 
-    if (this.keys['KeyW']) {
-      direction.add(forward)
-    }
-
-    if (this.keys['KeyS']) {
-      direction.sub(forward)
-    }
-
-    if (this.keys['KeyD']) {
-      direction.add(right)
-    }
-
-    if (this.keys['KeyA']) {
-      direction.sub(right)
-    }
+    if (this.keys['KeyW']) direction.add(forward)
+    if (this.keys['KeyS']) direction.sub(forward)
+    if (this.keys['KeyD']) direction.add(right)
+    if (this.keys['KeyA']) direction.sub(right)
 
     if (direction.lengthSq() > 0) {
       direction.normalize()
 
-      const speed = this.keys['ShiftLeft'] || this.keys['ShiftRight']
-        ? this.runSpeed
-        : this.moveSpeed
+      const speed =
+        this.keys['ShiftLeft'] || this.keys['ShiftRight']
+          ? this.runSpeed
+          : this.moveSpeed
 
-      this.camera.position.addScaledVector(
-        direction,
-        speed * delta
+      const movement = direction.multiplyScalar(speed * delta)
+
+      const nextPosition = this.camera.position.clone()
+      nextPosition.add(movement)
+
+      // Check world boundaries
+      const insideWorld =
+        Math.abs(nextPosition.x) < this.worldLimit &&
+        Math.abs(nextPosition.z) < this.worldLimit
+
+      // Check player collisions
+      const playerBox = new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(nextPosition.x, 1, nextPosition.z),
+        new THREE.Vector3(0.8, 2, 0.8)
       )
+
+      const collides = this.obstacles.some(obstacle =>
+        playerBox.intersectsBox(obstacle)
+      )
+
+      if (insideWorld && !collides) {
+        this.camera.position.copy(nextPosition)
+      }
     }
 
-    // Keep the player at a fixed height
     this.camera.position.y = 2
   }
 
@@ -212,7 +223,12 @@ export class GameWorld {
     building.receiveShadow = true
 
     this.scene.add(building)
+
+    const box = new THREE.Box3().setFromObject(building)
+    this.obstacles.push(box)
   }
+
+    
 
   private createBuildings() {
     this.createBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
@@ -244,6 +260,13 @@ export class GameWorld {
     leaves.castShadow = true
 
     this.scene.add(leaves)
+
+    const treeBox = new THREE.Box3(
+    new THREE.Vector3(x - 0.8, 0, z - 0.8),
+    new THREE.Vector3(x + 0.8, 4, z + 0.8)
+)
+
+this.obstacles.push(treeBox)
   }
 
   private createTrees() {
