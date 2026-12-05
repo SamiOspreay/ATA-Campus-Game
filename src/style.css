@@ -228,3 +228,128 @@ h1 span {
     margin: 5px 0 0;
   }
 }
+
+/* Menu buttons */
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 35px;
+}
+
+.menu-buttons button {
+  width: 245px;
+  padding: 16px 22px;
+  text-align: left;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+#start-button {
+  margin-top: 0;
+  background: #76c6c1;
+  color: #101820;
+  border: 1px solid #76c6c1;
+}
+
+#start-button:hover {
+  background: transparent;
+  color: #76c6c1;
+}
+
+#settings-button,
+#about-button {
+  background: rgba(255,255,255,0.04);
+  color: #ffffff;
+  border: 1px solid rgba(118,198,193,0.3);
+}
+
+#settings-button:hover,
+#about-button:hover {
+  background: rgba(118,198,193,0.15);
+  border-color: #76c6c1;
+}
+
+/* Modal */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(8px);
+}
+
+.modal {
+  position: relative;
+  width: min(450px, 90%);
+  padding: 45px;
+  background: #142630;
+  border: 1px solid rgba(118,198,193,0.4);
+  box-shadow: 0 20px 70px rgba(0,0,0,0.4);
+}
+
+.modal h2 {
+  color: #76c6c1;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 22px;
+  margin-bottom: 30px;
+}
+
+.modal p {
+  color: #b1c0c6;
+  line-height: 1.8;
+  font-size: 14px;
+}
+
+.close-button {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  background: none;
+  border: none;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.setting-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.setting-item label {
+  color: #b1c0c6;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.setting-item input,
+.setting-item select {
+  accent-color: #76c6c1;
+}
+
+.setting-item select {
+  padding: 10px;
+  background: #101820;
+  color: white;
+  border: 1px solid #76c6c1;
+}
+
+.about-version {
+  margin-top: 25px;
+  color: #76c6c1 !important;
+  font-size: 10px !important;
+  letter-spacing: 2px;
+}
