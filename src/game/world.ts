@@ -5,6 +5,17 @@ export class GameWorld {
   camera: THREE.PerspectiveCamera
   renderer: THREE.WebGLRenderer
 
+  private keys: Record<string, boolean> = {}
+  private clock = new THREE.Clock()
+
+  private yaw = 0
+  private pitch = 0
+
+  private moveSpeed = 8
+  private runSpeed = 14
+
+  private animationFrameId = 0
+
   constructor(container: HTMLElement) {
     // Create scene
     this.scene = new THREE.Scene()
@@ -19,8 +30,8 @@ export class GameWorld {
       1000
     )
 
-    this.camera.position.set(0, 5, 12)
-    this.camera.lookAt(0, 0, 0)
+    this.camera.position.set(0, 2, 12)
+    this.camera.rotation.order = 'YXZ'
 
     // Create renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -43,11 +54,111 @@ export class GameWorld {
     this.createBuildings()
     this.createTrees()
 
+    // Initialize controls
+    this.setupControls()
+
     // Start animation
     this.animate()
 
     // Responsive screen
     window.addEventListener('resize', this.handleResize)
+  }
+
+  private setupControls() {
+    window.addEventListener('keydown', this.handleKeyDown)
+    window.addEventListener('keyup', this.handleKeyUp)
+
+    window.addEventListener('blur', this.handleBlur)
+
+    this.renderer.domElement.addEventListener('click', () => {
+      this.renderer.domElement.requestPointerLock()
+    })
+
+    document.addEventListener('mousemove', this.handleMouseMove)
+  }
+
+  private handleKeyDown = (event: KeyboardEvent) => {
+    this.keys[event.code] = true
+  }
+
+  private handleKeyUp = (event: KeyboardEvent) => {
+    this.keys[event.code] = false
+  }
+
+  private handleBlur = () => {
+    this.keys = {}
+  }
+
+  private handleMouseMove = (event: MouseEvent) => {
+    if (document.pointerLockElement !== this.renderer.domElement) {
+      return
+    }
+
+    const sensitivity = 0.002
+
+    this.yaw -= event.movementX * sensitivity
+    this.pitch -= event.movementY * sensitivity
+
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch,
+      -Math.PI / 2 + 0.1,
+      Math.PI / 2 - 0.1
+    )
+
+    this.camera.rotation.set(
+      this.pitch,
+      this.yaw,
+      0,
+      'YXZ'
+    )
+  }
+
+  private updateMovement(delta: number) {
+    const direction = new THREE.Vector3()
+
+    const forward = new THREE.Vector3(
+      -Math.sin(this.yaw),
+      0,
+      -Math.cos(this.yaw)
+    )
+
+    const right = new THREE.Vector3(
+      Math.cos(this.yaw),
+      0,
+      -Math.sin(this.yaw)
+    )
+
+    if (this.keys['KeyW']) {
+      direction.add(forward)
+    }
+
+    if (this.keys['KeyS']) {
+      direction.sub(forward)
+    }
+
+    if (this.keys['KeyD']) {
+      direction.add(right)
+    }
+
+    if (this.keys['KeyA']) {
+      direction.sub(right)
+    }
+
+    if (direction.lengthSq() > 0) {
+      direction.normalize()
+
+      const speed = this.keys['ShiftLeft'] || this.keys['ShiftRight']
+        ? this.runSpeed
+        : this.moveSpeed
+
+      this.camera.position.addScaledVector(
+        direction,
+        speed * delta
+      )
+    }
+
+    // Keep the player at a fixed height
+    this.camera.position.y = 2
   }
 
   private createLighting() {
@@ -143,7 +254,11 @@ export class GameWorld {
   }
 
   private animate = () => {
-    requestAnimationFrame(this.animate)
+    this.animationFrameId = requestAnimationFrame(this.animate)
+
+    const delta = Math.min(this.clock.getDelta(), 0.05)
+
+    this.updateMovement(delta)
 
     this.renderer.render(this.scene, this.camera)
   }
@@ -159,7 +274,19 @@ export class GameWorld {
   }
 
   dispose() {
+    cancelAnimationFrame(this.animationFrameId)
+
     window.removeEventListener('resize', this.handleResize)
+    window.removeEventListener('keydown', this.handleKeyDown)
+    window.removeEventListener('keyup', this.handleKeyUp)
+    window.removeEventListener('blur', this.handleBlur)
+
+    document.removeEventListener('mousemove', this.handleMouseMove)
+
+    if (document.pointerLockElement === this.renderer.domElement) {
+      document.exitPointerLock()
+    }
+
     this.renderer.dispose()
   }
 }
