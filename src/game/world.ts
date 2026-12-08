@@ -5,6 +5,8 @@ export class GameWorld {
   camera: THREE.PerspectiveCamera
   renderer: THREE.WebGLRenderer
 
+  private infoElement: HTMLDivElement | null = null
+
   private keys: Record<string, boolean> = {}
   private clock = new THREE.Clock()
 
@@ -58,6 +60,7 @@ export class GameWorld {
     this.createBuildingDetails()
     this.createTrees()
     this.createCampusProps()
+    this.createInfoPanel()
 
     // Initialize controls
     this.setupControls()
@@ -172,6 +175,16 @@ export class GameWorld {
     }
 
     this.camera.position.y = 2
+
+    const distanceToBuilding = Math.sqrt(
+    Math.pow(this.camera.position.x, 2) +
+    Math.pow(this.camera.position.z + 12, 2)
+    )
+
+    if (this.infoElement) {
+      this.infoElement.style.display =
+        distanceToBuilding < 8 ? 'block' : 'none'
+      }
   }
 
   private createLighting() {
@@ -419,6 +432,18 @@ this.obstacles.push(treeBox)
       bin.position.set(-5 + i * 10, 0.6, 12)
       this.scene.add(bin)
     }
+  }
+
+  private createInfoPanel() {
+    this.infoElement = document.createElement('div')
+    this.infoElement.id = 'interaction-info'
+    this.infoElement.innerHTML = `
+      <strong>ATA MAIN BUILDING</strong>
+      <p>You are exploring the main campus building.</p>
+    `
+
+    this.infoElement.style.display = 'none'
+    document.body.appendChild(this.infoElement)
   }
 
   private animate = () => {
