@@ -55,6 +55,7 @@ export class GameWorld {
     this.createLighting()
     this.createGround()
     this.createBuildings()
+    this.createBuildingDetails()
     this.createTrees()
 
     // Initialize controls
@@ -290,6 +291,39 @@ export class GameWorld {
     this.createBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
     this.createBuilding(-12, -5, 7, 6, 8, 0xb9c2c5)
     this.createBuilding(13, -8, 8, 10, 7, 0xc8c1b4)
+  }
+
+  private createBuildingDetails() {
+    // Main building windows
+    const windowMaterial = new THREE.MeshStandardMaterial({
+      color: 0x75b9d1,
+      metalness: 0.3,
+      roughness: 0.2
+    })
+
+    // Main entrance door
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 2.5, 0.15),
+      new THREE.MeshStandardMaterial({
+        color: 0x493326
+      })
+    )
+
+    door.position.set(0, 1.25, -8.92)
+    this.scene.add(door)
+
+    // Front windows
+    for (let x = -4; x <= 4; x += 2) {
+      for (let y = 2; y <= 6; y += 3) {
+        const windowMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 1.5, 0.12),
+          windowMaterial
+        )
+
+        windowMesh.position.set(x, y, -8.92)
+        this.scene.add(windowMesh)
+      }
+    }
   }
 
   private createTree(x: number, z: number) {
