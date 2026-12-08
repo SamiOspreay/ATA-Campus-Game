@@ -184,6 +184,7 @@ export class GameWorld {
   }
 
   private createGround() {
+  // Main grass ground
     const geometry = new THREE.PlaneGeometry(150, 150)
 
     const material = new THREE.MeshStandardMaterial({
@@ -196,6 +197,61 @@ export class GameWorld {
     ground.receiveShadow = true
 
     this.scene.add(ground)
+
+    // Walking path helper
+    const createPath = (
+      x: number,
+      z: number,
+      width: number,
+      length: number
+    ) => {
+      const path = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, length),
+        new THREE.MeshStandardMaterial({
+          color: 0x999999,
+          roughness: 0.9
+        })
+      )
+
+      path.rotation.x = -Math.PI / 2
+      path.position.set(x, 0.03, z)
+      path.receiveShadow = true
+
+      this.scene.add(path)
+    }
+
+    // Main campus paths
+    createPath(0, 5, 5, 35)
+    createPath(-6, -8, 18, 3)
+    createPath(6, -15, 3, 25)
+
+    // Sidewalk helper
+    const createSidewalk = (
+      x: number,
+      z: number,
+      width: number,
+      length: number
+    ) => {
+      const sidewalk = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 0.15, length),
+        new THREE.MeshStandardMaterial({
+          color: 0xb8b8b0,
+          roughness: 0.85
+        })
+      )
+
+      sidewalk.position.set(x, 0.08, z)
+      sidewalk.receiveShadow = true
+
+      this.scene.add(sidewalk)
+    }
+
+    // Sidewalks
+    createSidewalk(-3, 5, 0.3, 35)
+    createSidewalk(3, 5, 0.3, 35)
+
+    createSidewalk(-6, -6.2, 18, 0.3)
+    createSidewalk(-6, -9.8, 18, 0.3)
   }
 
   private createBuilding(
