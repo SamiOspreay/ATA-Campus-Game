@@ -57,6 +57,7 @@ export class GameWorld {
     this.createBuildings()
     this.createBuildingDetails()
     this.createTrees()
+    this.createCampusProps()
 
     // Initialize controls
     this.setupControls()
@@ -364,6 +365,60 @@ this.obstacles.push(treeBox)
     this.createTree(5, 4)
     this.createTree(-17, -10)
     this.createTree(18, 5)
+  }
+
+  private createCampusProps() {
+    // Benches
+    const benchMaterial = new THREE.MeshStandardMaterial({ color: 0x70452a })
+
+    for (let i = 0; i < 3; i++) {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(3, 0.3, 1),
+        benchMaterial
+      )
+
+      bench.position.set(-7 + i * 7, 0.8, 8)
+      this.scene.add(bench)
+    }
+
+    // Street lamps
+    const lampMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 })
+    const lightMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffe6a3,
+      emissive: 0xffcc66,
+      emissiveIntensity: 0.5
+    })
+
+    for (let i = 0; i < 3; i++) {
+      const lamp = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 5),
+        lampMaterial
+      )
+
+      lamp.position.set(5, 2.5, i * 10)
+
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3),
+        lightMaterial
+      )
+
+      bulb.position.set(5, 5.1, i * 10)
+
+      this.scene.add(lamp, bulb)
+    }
+
+    // Trash bins
+    const binMaterial = new THREE.MeshStandardMaterial({ color: 0x263b45 })
+
+    for (let i = 0; i < 2; i++) {
+      const bin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.4, 0.35, 1.2, 12),
+        binMaterial
+      )
+
+      bin.position.set(-5 + i * 10, 0.6, 12)
+      this.scene.add(bin)
+    }
   }
 
   private animate = () => {
