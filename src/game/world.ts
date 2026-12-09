@@ -211,7 +211,7 @@ export class GameWorld {
     if (this.infoElement) {
       if (this.canInteract && !this.isInfoOpen) {
         this.infoElement.innerHTML = `
-          <strong>PRESS E TO INTERACT</strong>
+          <strong><kbd>E</kbd> TO INTERACT</strong>
           <p>Discover this campus location.</p>
         `
         this.infoElement.style.display = 'block'
