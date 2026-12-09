@@ -6,6 +6,8 @@ export class GameWorld {
   renderer: THREE.WebGLRenderer
 
   private infoElement: HTMLDivElement | null = null
+  private canInteract = false
+  private isInfoOpen = false
 
   private keys: Record<string, boolean> = {}
   private clock = new THREE.Clock()
@@ -87,6 +89,10 @@ export class GameWorld {
 
   private handleKeyDown = (event: KeyboardEvent) => {
     this.keys[event.code] = true
+
+    if (event.code === 'KeyE' && this.canInteract) {
+      this.isInfoOpen = !this.isInfoOpen
+    }
   }
 
   private handleKeyUp = (event: KeyboardEvent) => {
@@ -181,12 +187,31 @@ export class GameWorld {
     Math.pow(this.camera.position.z + 12, 2)
     )
 
+    this.canInteract = distanceToBuilding < 8
+
     if (this.infoElement) {
-      this.infoElement.style.display =
-        distanceToBuilding < 8 ? 'block' : 'none'
+      if (this.canInteract && !this.isInfoOpen) {
+        this.infoElement.innerHTML = `
+          <strong>PRESS E TO INTERACT</strong>
+          <p>Explore the ATA main building</p>
+        `
+        this.infoElement.style.display = 'block'
+      } else if (this.isInfoOpen) {
+        this.infoElement.innerHTML = `
+          <strong>ATA MAIN BUILDING</strong>
+          <p>Welcome to the ATA campus! Discover the main building and explore its surroundings.</p>
+          <p>Press E to close.</p>
+        `
+        this.infoElement.style.display = 'block'
+      } else {
+        this.infoElement.style.display = 'none'
       }
+    }
+
+    
   }
 
+  
   private createLighting() {
     const ambientLight = new THREE.AmbientLight(0xffffff, 1.5)
     this.scene.add(ambientLight)
