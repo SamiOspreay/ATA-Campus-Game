@@ -8,6 +8,7 @@ export class GameWorld {
   private infoElement: HTMLDivElement | null = null
   private canInteract = false
   private isInfoOpen = false
+  private interactionTarget: 'main' | 'secondary' | null = null
 
   private keys: Record<string, boolean> = {}
   private clock = new THREE.Clock()
@@ -187,23 +188,49 @@ export class GameWorld {
     Math.pow(this.camera.position.z + 12, 2)
     )
 
-    this.canInteract = distanceToBuilding < 8
+    const distanceToMain = Math.sqrt(
+      Math.pow(this.camera.position.x, 2) +
+      Math.pow(this.camera.position.z + 12, 2)
+    )
+
+    const distanceToSecondary = Math.sqrt(
+      Math.pow(this.camera.position.x + 12, 2) +
+      Math.pow(this.camera.position.z + 5, 2)
+    )
+
+    if (distanceToMain < 8) {
+      this.interactionTarget = 'main'
+    } else if (distanceToSecondary < 8) {
+      this.interactionTarget = 'secondary'
+    } else {
+      this.interactionTarget = null
+    }
+
+    this.canInteract = this.interactionTarget !== null
 
     if (this.infoElement) {
       if (this.canInteract && !this.isInfoOpen) {
         this.infoElement.innerHTML = `
           <strong>PRESS E TO INTERACT</strong>
-          <p>Explore the ATA main building</p>
+          <p>Discover this campus location.</p>
         `
         this.infoElement.style.display = 'block'
-      } else if (this.isInfoOpen) {
+      } else if (this.isInfoOpen && this.interactionTarget === 'main') {
         this.infoElement.innerHTML = `
           <strong>ATA MAIN BUILDING</strong>
           <p>Welcome to the ATA campus! Discover the main building and explore its surroundings.</p>
           <p>Press E to close.</p>
         `
         this.infoElement.style.display = 'block'
+      } else if (this.isInfoOpen && this.interactionTarget === 'secondary') {
+        this.infoElement.innerHTML = `
+          <strong>SECONDARY BUILDING</strong>
+          <p>Explore another part of the ATA campus.</p>
+          <p>Press E to close.</p>
+        `
+        this.infoElement.style.display = 'block'
       } else {
+        this.isInfoOpen = false
         this.infoElement.style.display = 'none'
       }
     }
