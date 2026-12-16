@@ -18,6 +18,12 @@ export class GameWorld {
 
   private moveSpeed = 8
   private runSpeed = 14
+  private stamina = 100
+  private maxStamina = 100
+  private staminaDrain = 30
+  private staminaRecovery = 20
+  private isRunning = false
+  private staminaElement: HTMLDivElement | null = null
 
   private obstacles: THREE.Box3[] = []
   private worldLimit = 65
@@ -151,10 +157,24 @@ export class GameWorld {
     if (direction.lengthSq() > 0) {
       direction.normalize()
 
-      const speed =
-        this.keys['ShiftLeft'] || this.keys['ShiftRight']
-          ? this.runSpeed
-          : this.moveSpeed
+      this.isRunning =
+        (this.keys['ShiftLeft'] || this.keys['ShiftRight']) &&
+        this.stamina > 0 &&
+        direction.lengthSq() > 0
+
+      if (this.isRunning) {
+        this.stamina = Math.max(
+          0,
+          this.stamina - this.staminaDrain * delta
+        )
+      } else {
+        this.stamina = Math.min(
+          this.maxStamina,
+          this.stamina + this.staminaRecovery * delta
+        )
+      }
+
+      const speed = this.isRunning ? this.runSpeed : this.moveSpeed
 
       const movement = direction.multiplyScalar(speed * delta)
 
