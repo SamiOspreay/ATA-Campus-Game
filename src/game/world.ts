@@ -70,6 +70,7 @@ export class GameWorld {
     this.createTrees()
     this.createCampusProps()
     this.createInfoPanel()
+    this.createStaminaBar()
 
     // Initialize controls
     this.setupControls()
@@ -516,6 +517,20 @@ this.obstacles.push(treeBox)
 
     this.infoElement.style.display = 'none'
     document.body.appendChild(this.infoElement)
+  }
+
+  private createStaminaBar() {
+    this.staminaElement = document.createElement('div')
+    this.staminaElement.id = 'stamina-container'
+
+    this.staminaElement.innerHTML = `
+      <div class="stamina-label">STAMINA</div>
+      <div class="stamina-background">
+        <div id="stamina-fill"></div>
+      </div>
+    `
+
+    document.body.appendChild(this.staminaElement)
   }
 
   private animate = () => {
