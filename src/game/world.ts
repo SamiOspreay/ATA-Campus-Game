@@ -176,6 +176,21 @@ export class GameWorld {
       }
 
       const speed = this.isRunning ? this.runSpeed : this.moveSpeed
+      const staminaFill = document.querySelector<HTMLDivElement>('#stamina-fill')
+
+      if (staminaFill) {
+        const percentage = (this.stamina / this.maxStamina) * 100
+
+        staminaFill.style.width = `${percentage}%`
+
+        if (percentage > 50) {
+          staminaFill.style.background = '#35c9c3'
+        } else if (percentage > 20) {
+          staminaFill.style.background = '#f0b44d'
+        } else {
+          staminaFill.style.background = '#e05252'
+        }
+      }
 
       const movement = direction.multiplyScalar(speed * delta)
 
