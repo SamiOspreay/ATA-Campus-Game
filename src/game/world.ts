@@ -563,6 +563,60 @@ this.obstacles.push(treeBox)
     document.body.appendChild(this.minimapElement)
   }
 
+  private updateMinimap() {
+    if (!this.minimapContext || !this.minimapElement) return
+
+    const ctx = this.minimapContext
+    const size = this.minimapElement.width
+    const center = size / 2
+    const scale = size / 130
+
+    // Background
+    ctx.clearRect(0, 0, size, size)
+    ctx.fillStyle = '#526b54'
+    ctx.fillRect(0, 0, size, size)
+
+    // Campus paths
+    ctx.fillStyle = '#999999'
+
+    ctx.fillRect(center - 2.5 * scale, center - 35 * scale, 5 * scale, 35 * scale)
+    ctx.fillRect(center - 15 * scale, center + 5 * scale, 18 * scale, 3 * scale)
+
+    // Buildings
+    ctx.fillStyle = '#d5d0c4'
+    ctx.fillRect(
+      center - 6 * scale,
+      center - 15 * scale,
+      12 * scale,
+      6 * scale
+    )
+
+    ctx.fillStyle = '#b9c2c5'
+    ctx.fillRect(
+      center - 15.5 * scale,
+      center - 9 * scale,
+      7 * scale,
+      8 * scale
+    )
+
+    ctx.fillStyle = '#c8c1b4'
+    ctx.fillRect(
+      center + 9 * scale,
+      center - 11.5 * scale,
+      8 * scale,
+      7 * scale
+    )
+
+    // Player position
+    const playerX = center + this.camera.position.x * scale
+    const playerY = center + this.camera.position.z * scale
+
+    ctx.fillStyle = '#35c9c3'
+    ctx.beginPath()
+    ctx.arc(playerX, playerY, 5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
   private animate = () => {
     this.animationFrameId = requestAnimationFrame(this.animate)
 
