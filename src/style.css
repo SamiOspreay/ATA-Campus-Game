@@ -446,3 +446,16 @@ h1 span {
   border-radius: 10px;
   transition: width 0.15s ease, background 0.2s ease;
 }
+
+#minimap {
+  position: fixed;
+  top: 25px;
+  right: 25px;
+  width: 180px;
+  height: 180px;
+  border: 2px solid #35c9c3;
+  border-radius: 12px;
+  background: #526b54;
+  box-shadow: 0 0 20px rgba(53, 201, 195, 0.25);
+  z-index: 1000;
+}

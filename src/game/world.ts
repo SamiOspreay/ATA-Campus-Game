@@ -624,6 +624,7 @@ this.obstacles.push(treeBox)
 
     this.updateMovement(delta)
 
+    this.updateMinimap()
     this.renderer.render(this.scene, this.camera)
   }
 
