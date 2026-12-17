@@ -10,6 +10,9 @@ export class GameWorld {
   private isInfoOpen = false
   private interactionTarget: 'main' | 'secondary' | null = null
 
+  private minimapElement: HTMLCanvasElement | null = null
+  private minimapContext: CanvasRenderingContext2D | null = null
+
   private keys: Record<string, boolean> = {}
   private clock = new THREE.Clock()
 
@@ -71,6 +74,7 @@ export class GameWorld {
     this.createCampusProps()
     this.createInfoPanel()
     this.createStaminaBar()
+    this.createMinimap()
 
     // Initialize controls
     this.setupControls()
@@ -546,6 +550,17 @@ this.obstacles.push(treeBox)
     `
 
     document.body.appendChild(this.staminaElement)
+  }
+
+  private createMinimap() {
+    this.minimapElement = document.createElement('canvas')
+    this.minimapElement.id = 'minimap'
+    this.minimapElement.width = 180
+    this.minimapElement.height = 180
+
+    this.minimapContext = this.minimapElement.getContext('2d')
+
+    document.body.appendChild(this.minimapElement)
   }
 
   private animate = () => {
