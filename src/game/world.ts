@@ -75,6 +75,7 @@ export class GameWorld {
     this.createInfoPanel()
     this.createStaminaBar()
     this.createMinimap()
+    this.createControlsOverlay()
 
     // Initialize controls
     this.setupControls()
@@ -561,6 +562,22 @@ this.obstacles.push(treeBox)
     this.minimapContext = this.minimapElement.getContext('2d')
 
     document.body.appendChild(this.minimapElement)
+  }
+
+  private createControlsOverlay() {
+    const controls = document.createElement('div')
+    controls.id = 'controls-overlay'
+
+    controls.innerHTML = `
+      <h3>GAME CONTROLS</h3>
+      <div><kbd>W A S D</kbd> Move</div>
+      <div><kbd>SHIFT</kbd> Run</div>
+      <div><kbd>MOUSE</kbd> Look Around</div>
+      <div><kbd>E</kbd> Interact</div>
+      <div><kbd>ESC</kbd> Pause</div>
+    `
+
+    document.body.appendChild(controls)
   }
 
   private updateMinimap() {
