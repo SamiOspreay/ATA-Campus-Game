@@ -485,3 +485,36 @@ h1 span {
   letter-spacing: 1.5px;
   color: #a9c5cc;
 }
+
+.game-menu {
+  position: relative;
+  overflow: hidden;
+}
+
+.game-menu::before {
+  content: "";
+  position: absolute;
+  width: 450px;
+  height: 450px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    rgba(53, 201, 195, 0.12),
+    transparent 70%
+  );
+  pointer-events: none;
+  animation: backgroundGlow 5s ease-in-out infinite alternate;
+}
+
+@keyframes backgroundGlow {
+  from {
+    opacity: 0.4;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
