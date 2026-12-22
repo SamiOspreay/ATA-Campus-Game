@@ -584,3 +584,40 @@ h1 span {
   from { width: 0%; }
   to { width: 100%; }
 }
+
+#controls-overlay {
+  position: fixed;
+  top: 220px;
+  right: 25px;
+  width: 180px;
+  padding: 16px;
+  background: rgba(10, 25, 35, 0.9);
+  border: 1px solid #35c9c3;
+  border-radius: 12px;
+  color: white;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  line-height: 2.5;
+  z-index: 1000;
+  box-shadow: 0 0 15px rgba(53, 201, 195, 0.15);
+}
+
+#controls-overlay h3 {
+  color: #35c9c3;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  margin: 0 0 10px;
+}
+
+#controls-overlay kbd {
+  display: inline-block;
+  min-width: 35px;
+  padding: 2px 5px;
+  margin-right: 7px;
+  background: rgba(53, 201, 195, 0.15);
+  border: 1px solid #35c9c3;
+  border-radius: 4px;
+  color: #35c9c3;
+  text-align: center;
+  font-size: 10px;
+}
