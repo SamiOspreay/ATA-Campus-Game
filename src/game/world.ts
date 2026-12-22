@@ -9,6 +9,7 @@ export class GameWorld {
   private canInteract = false
   private isInfoOpen = false
   private interactionTarget: 'main' | 'secondary' | null = null
+  private locationElement: HTMLDivElement | null = null
 
   private minimapElement: HTMLCanvasElement | null = null
   private minimapContext: CanvasRenderingContext2D | null = null
@@ -76,6 +77,7 @@ export class GameWorld {
     this.createStaminaBar()
     this.createMinimap()
     this.createControlsOverlay()
+    this.createLocationDisplay()
 
     // Initialize controls
     this.setupControls()
@@ -223,6 +225,24 @@ export class GameWorld {
     }
 
     this.camera.position.y = 2
+    if (this.locationElement) {
+      const x = this.camera.position.x
+      const z = this.camera.position.z
+
+      let location = 'MAIN CAMPUS'
+
+      if (Math.hypot(x, z + 12) < 12) {
+        location = 'MAIN BUILDING AREA'
+      } else if (Math.hypot(x + 12, z + 5) < 10) {
+        location = 'SECONDARY BUILDING AREA'
+      } else if (Math.hypot(x - 5, z - 4) < 12) {
+        location = 'CAMPUS GARDEN'
+      } else if (Math.abs(x) < 8 && z > -5 && z < 25) {
+        location = 'CAMPUS PATH'
+      }
+
+  this.locationElement.textContent = location
+}
 
     const distanceToBuilding = Math.sqrt(
     Math.pow(this.camera.position.x, 2) +
@@ -578,6 +598,14 @@ this.obstacles.push(treeBox)
     `
 
     document.body.appendChild(controls)
+  }
+
+  private createLocationDisplay() {
+    this.locationElement = document.createElement('div')
+    this.locationElement.id = 'location-display'
+    this.locationElement.textContent = 'MAIN CAMPUS'
+
+    document.body.appendChild(this.locationElement)
   }
 
   private updateMinimap() {
