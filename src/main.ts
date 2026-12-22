@@ -9,7 +9,10 @@ app.innerHTML = `
 
     <header class="top-bar">
       <div class="logo">ATA <span>CAMPUS</span></div>
-      <div class="version">PRE-ALPHA 0.1</div>
+      <div class="version">
+        <span class="status-dot"></span>
+        VERSION 0.2 | CAMPUS EDITION
+      </div>
     </header>
 
     <section class="hero-content">
@@ -56,18 +59,22 @@ app.innerHTML = `
 `
 
 // Start game
-document.querySelector('#start-button')!
-  .addEventListener('click', () => {
-
+document.querySelector('#start-button')!.addEventListener('click', () => {
     app.innerHTML = `
-      <div id="game-container"></div>
+      <div id="loading-screen">
+        <h1>ATA CAMPUS EXPLORER</h1>
+        <div class="loading-bar">
+          <div class="loading-progress"></div>
+        </div>
+        <p>LOADING CAMPUS...</p>
+      </div>
     `
 
-    const container = document.querySelector<HTMLDivElement>(
-      '#game-container'
-    )!
-
-    new GameWorld(container)
+    setTimeout(() => {
+      app.innerHTML = `<div id="game-container"></div>`
+      const container = document.querySelector<HTMLDivElement>('#game-container')!
+      new GameWorld(container)
+    }, 1500)
   })
 
 // Settings panel
