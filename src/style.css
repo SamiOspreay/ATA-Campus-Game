@@ -518,3 +518,22 @@ h1 span {
     transform: translate(-50%, -50%) scale(1.2);
   }
 }
+
+.menu-buttons button {
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.menu-buttons button:hover {
+  transform: translateX(8px);
+  box-shadow: 0 0 20px rgba(53, 201, 195, 0.25);
+}
+
+.menu-buttons button span {
+  display: inline-block;
+  transition: transform 0.3s ease;
+}
+
+.menu-buttons button:hover span {
+  transform: translateX(6px);
+}
