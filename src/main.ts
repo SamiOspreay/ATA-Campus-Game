@@ -50,7 +50,7 @@ app.innerHTML = `
     <footer class="bottom-bar">
       <div>W A S D <span>MOVE</span></div>
       <div>MOUSE <span>LOOK AROUND</span></div>
-      <div>ESC <span>MENU</span></div>
+      <div>ESC <span>PAUSE</span></div>
     </footer>
 
     <div id="modal-container"></div>

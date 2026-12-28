@@ -32,6 +32,7 @@ export class GameWorld {
   private taskToastTimeout = 0
   private pauseOverlay: HTMLDivElement | null = null
   private isPaused = false
+  private controlsElement: HTMLDivElement | null = null
   private explorationTasks = [
     { id: 'classroom', label: 'Visit the main classroom', complete: false },
     { id: 'reception', label: 'Find the north wing reception', complete: false }
@@ -71,6 +72,9 @@ export class GameWorld {
 
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.08
 
     container.appendChild(this.renderer.domElement)
 
@@ -107,9 +111,7 @@ export class GameWorld {
 
     window.addEventListener('blur', this.handleBlur)
 
-    this.renderer.domElement.addEventListener('click', () => {
-      if (!this.isPaused) this.renderer.domElement.requestPointerLock()
-    })
+    this.renderer.domElement.addEventListener('click', this.handleCanvasClick)
 
     document.addEventListener('mousemove', this.handleMouseMove)
   }
@@ -128,6 +130,10 @@ export class GameWorld {
     if (event.code === 'KeyE' && this.canInteract) {
       this.isInfoOpen = !this.isInfoOpen
     }
+  }
+
+  private handleCanvasClick = () => {
+    if (!this.isPaused) this.renderer.domElement.requestPointerLock()
   }
 
   private handleKeyUp = (event: KeyboardEvent) => {
@@ -1070,6 +1076,7 @@ this.obstacles.push(treeBox)
     `
 
     document.body.appendChild(controls)
+    this.controlsElement = controls
   }
 
   private createLocationDisplay() {
@@ -1173,13 +1180,12 @@ this.obstacles.push(treeBox)
   }
 
   private handleResize = () => {
-    this.camera.aspect = window.innerWidth / window.innerHeight
+    const width = Math.max(1, window.innerWidth)
+    const height = Math.max(1, window.innerHeight)
+    this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
-
-    this.renderer.setSize(
-      window.innerWidth,
-      window.innerHeight
-    )
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    this.renderer.setSize(width, height)
   }
 
   dispose() {
@@ -1189,15 +1195,34 @@ this.obstacles.push(treeBox)
     window.removeEventListener('keydown', this.handleKeyDown)
     window.removeEventListener('keyup', this.handleKeyUp)
     window.removeEventListener('blur', this.handleBlur)
-    this.pauseOverlay?.remove()
+    this.renderer.domElement.removeEventListener('click', this.handleCanvasClick)
 
     document.removeEventListener('mousemove', this.handleMouseMove)
     window.clearTimeout(this.taskToastTimeout)
+    this.infoElement?.remove()
+    this.staminaElement?.remove()
+    this.minimapElement?.remove()
+    this.locationElement?.remove()
+    this.controlsElement?.remove()
+    this.taskPanelElement?.remove()
+    this.pauseOverlay?.remove()
+    document.querySelector('#task-toast')?.remove()
 
     if (document.pointerLockElement === this.renderer.domElement) {
       document.exitPointerLock()
     }
 
+    this.scene.traverse(object => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose()
+        const materials = Array.isArray(object.material) ? object.material : [object.material]
+        for (const material of materials) {
+          if ('map' in material && material.map instanceof THREE.Texture) material.map.dispose()
+          material.dispose()
+        }
+      }
+    })
     this.renderer.dispose()
+    this.renderer.domElement.remove()
   }
 }
