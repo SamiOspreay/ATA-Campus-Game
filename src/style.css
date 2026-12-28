@@ -484,6 +484,23 @@ h1 span {
   pointer-events: none;
 }
 
+#time-display {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  z-index: 1000;
+  padding: 6px 11px;
+  color: #b7d5d5;
+  background: rgba(10, 25, 35, 0.72);
+  border: 1px solid rgba(118, 198, 193, 0.28);
+  border-radius: 999px;
+  font-family: Orbitron, sans-serif;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .status-dot {
   display: inline-block;
   width: 8px;
@@ -669,6 +686,28 @@ h1 span {
   justify-content: space-between;
 }
 
+.mission-card {
+  margin-bottom: 15px;
+  padding: 11px 12px;
+  background: rgba(118, 198, 193, 0.08);
+  border: 1px solid rgba(118, 198, 193, 0.22);
+  border-radius: 7px;
+}
+
+.mission-card span {
+  color: #76c6c1;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.6px;
+}
+
+.mission-card p {
+  margin-top: 6px;
+  color: #e2ece9;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .task-eyebrow {
   color: #76c6c1;
   font-size: 9px;
@@ -847,6 +886,11 @@ h1 span {
 }
 
 @media (max-width: 600px) {
+  #time-display {
+    top: auto;
+    bottom: 112px;
+  }
+
   #location-display {
     top: auto;
     bottom: 70px;

@@ -28,9 +28,10 @@ export class GameWorld {
   private infoElement: HTMLDivElement | null = null
   private canInteract = false
   private isInfoOpen = false
-  private interactionTarget: 'main' | 'secondary' | 'npc' | null = null
+  private interactionTarget: 'main' | 'secondary' | 'library' | 'npc' | null = null
   private nearbyNpc: CampusNpc | null = null
   private locationElement: HTMLDivElement | null = null
+  private timeElement: HTMLDivElement | null = null
 
   private minimapElement: HTMLCanvasElement | null = null
   private minimapContext: CanvasRenderingContext2D | null = null
@@ -54,9 +55,26 @@ export class GameWorld {
   private pauseOverlay: HTMLDivElement | null = null
   private isPaused = false
   private controlsElement: HTMLDivElement | null = null
+  private sunlight: THREE.DirectionalLight | null = null
+  private skyLight: THREE.HemisphereLight | null = null
+  private nightLights: THREE.PointLight[] = []
+  private dayPhase = 0.25
+  private readonly dayCycleSeconds = 240
+  private readonly sunsetSunColor = new THREE.Color(0xe58c63)
+  private readonly middaySunColor = new THREE.Color(0xffedcf)
+  private readonly nightSkyColor = new THREE.Color(0x263e58)
+  private readonly daySkyColor = new THREE.Color(0xe4f2ff)
+  private readonly nightGroundColor = new THREE.Color(0x101b22)
+  private readonly dayGroundColor = new THREE.Color(0x53634a)
+  private readonly nightBackgroundColor = new THREE.Color(0x172b3b)
+  private readonly dayBackgroundColor = new THREE.Color(0x9bb9c9)
+  private readonly currentSkyColor = new THREE.Color()
+  private guidedTourStage: 'notStarted' | 'library' | 'courtyard' | 'keepsakes' | 'returnToMina' | 'complete' = 'notStarted'
   private explorationTasks = [
     { id: 'classroom', label: 'Visit the main classroom', complete: false },
     { id: 'reception', label: 'Find the north wing reception', complete: false },
+    { id: 'library', label: 'Explore the campus library', complete: false },
+    { id: 'courtyard', label: 'Reach the north courtyard', complete: false },
     { id: 'keepsakes', label: 'Find all 3 hidden ATA keepsakes', complete: false }
   ]
   private campusNpcs: CampusNpc[] = []
@@ -110,8 +128,10 @@ export class GameWorld {
     this.createBuildingDetails()
     this.createMainBuildingInterior()
     this.createNorthWingInterior()
+    this.createLibraryInterior()
     this.createTrees()
     this.createCampusProps()
+    this.createCourtyard()
     this.createCampusNpcs()
     this.createHiddenKeepsakes()
     this.createInfoPanel()
@@ -119,6 +139,7 @@ export class GameWorld {
     this.createMinimap()
     this.createControlsOverlay()
     this.createLocationDisplay()
+    this.createTimeDisplay()
     this.createTaskPanel()
     this.createPauseOverlay()
 
@@ -155,6 +176,7 @@ export class GameWorld {
     this.keys[event.code] = true
 
     if (event.code === 'KeyE' && this.canInteract) {
+      if (this.nearbyNpc?.name === 'Mina') this.advanceGuidedTour()
       this.isInfoOpen = !this.isInfoOpen
     }
   }
@@ -256,10 +278,14 @@ export class GameWorld {
 
       let location = 'MAIN CAMPUS'
 
-      if (Math.abs(x) < 5.3 && z < -9.35 && z > -14.7) {
+      if (Math.abs(x - 13) < 3.4 && z < -4.9 && z > -11.1) {
+        location = 'ATA CAMPUS LIBRARY'
+      } else if (Math.abs(x) < 5.3 && z < -9.35 && z > -14.7) {
         location = 'MAIN BUILDING · ENTRY HALL'
       } else if (Math.abs(x + 12) < 2.9 && z < -1.25 && z > -8.7) {
         location = 'NORTH WING · ENTRY HALL'
+      } else if (Math.hypot(x, z - 38) < 11) {
+        location = 'NORTH COURTYARD'
       } else if (Math.hypot(x, z + 12) < 12) {
         location = 'MAIN BUILDING AREA'
       } else if (Math.hypot(x + 12, z + 5) < 10) {
@@ -282,11 +308,17 @@ export class GameWorld {
       Math.pow(this.camera.position.x + 12, 2) +
       Math.pow(this.camera.position.z + 5, 2)
     )
+    const distanceToLibrary = Math.hypot(
+      this.camera.position.x - 13,
+      this.camera.position.z + 8
+    )
 
     if (distanceToMain < 8) {
       this.interactionTarget = 'main'
     } else if (distanceToSecondary < 8) {
       this.interactionTarget = 'secondary'
+    } else if (distanceToLibrary < 8) {
+      this.interactionTarget = 'library'
     } else {
       this.interactionTarget = null
     }
@@ -319,7 +351,7 @@ export class GameWorld {
       } else if (this.isInfoOpen && this.interactionTarget === 'npc' && this.nearbyNpc) {
         this.infoElement.innerHTML = `
           <strong>${this.nearbyNpc.name}</strong>
-          <p>${this.nearbyNpc.dialogue}</p>
+          <p>${this.nearbyNpc.name === 'Mina' ? this.getMinaDialogue() : this.nearbyNpc.dialogue}</p>
           <p>Press E to close.</p>
         `
         this.infoElement.style.display = 'block'
@@ -334,6 +366,13 @@ export class GameWorld {
         this.infoElement.innerHTML = `
           <strong>SECONDARY BUILDING</strong>
           <p>Explore another part of the ATA campus.</p>
+          <p>Press E to close.</p>
+        `
+        this.infoElement.style.display = 'block'
+      } else if (this.isInfoOpen && this.interactionTarget === 'library') {
+        this.infoElement.innerHTML = `
+          <strong>ATA CAMPUS LIBRARY</strong>
+          <p>A quiet place to read, study, and find the campus journal.</p>
           <p>Press E to close.</p>
         `
         this.infoElement.style.display = 'block'
@@ -373,6 +412,8 @@ export class GameWorld {
     const z = this.camera.position.z
     const classroomReached = Math.abs(x) < 2.2 && z > -13.1 && z < -10.15
     const receptionReached = Math.abs(x + 12) < 1.5 && z > -6.9 && z < -5.7
+    const libraryReached = Math.abs(x - 13) < 3.4 && z < -4.9 && z > -11.1
+    const courtyardReached = Math.hypot(x, z - 38) < 9
 
     for (const keepsake of this.collectibles) {
       if (keepsake.collected) continue
@@ -388,12 +429,29 @@ export class GameWorld {
       }
     }
 
+    const previousTourStage = this.guidedTourStage
+    if (this.guidedTourStage === 'library' && libraryReached) {
+      this.guidedTourStage = 'courtyard'
+    } else if (this.guidedTourStage === 'courtyard' && courtyardReached) {
+      this.guidedTourStage = 'keepsakes'
+    } else if (this.guidedTourStage === 'keepsakes' && this.collectiblesFound === this.collectibles.length) {
+      this.guidedTourStage = 'returnToMina'
+    }
+    if (previousTourStage !== this.guidedTourStage) {
+      this.showTaskToast(this.getGuidedTourObjective(), 'GUIDED TOUR')
+      this.renderTasks()
+    }
+
     for (const task of this.explorationTasks) {
       const reached = task.id === 'classroom'
         ? classroomReached
         : task.id === 'reception'
           ? receptionReached
-          : this.collectiblesFound === this.collectibles.length
+            : task.id === 'library'
+              ? libraryReached
+              : task.id === 'courtyard'
+                ? courtyardReached
+                : this.collectiblesFound === this.collectibles.length
       if (reached && !task.complete) {
         task.complete = true
         this.showTaskToast(task.label)
@@ -405,6 +463,10 @@ export class GameWorld {
   private renderTasks() {
     if (!this.taskPanelElement) return
     this.taskPanelElement.innerHTML = `
+      <div class="mission-card">
+        <span>GUIDED CAMPUS TOUR</span>
+        <p>${this.getGuidedTourObjective()}</p>
+      </div>
       <div class="task-panel-heading">
         <span class="task-eyebrow">CAMPUS JOURNAL</span>
         <span class="task-progress">${this.explorationTasks.filter(task => task.complete).length}/${this.explorationTasks.length}</span>
@@ -419,6 +481,40 @@ export class GameWorld {
         `).join('')}
       </ul>
     `
+  }
+
+  private getGuidedTourObjective() {
+    switch (this.guidedTourStage) {
+      case 'notStarted': return 'Meet Mina on the campus path to begin.'
+      case 'library': return 'Visit the campus library.'
+      case 'courtyard': return 'Continue on to the north courtyard.'
+      case 'keepsakes': return 'Find all three hidden ATA keepsakes.'
+      case 'returnToMina': return 'Return to Mina and press E to finish the tour.'
+      case 'complete': return 'Tour complete. Thanks for exploring ATA!'
+    }
+  }
+
+  private getMinaDialogue() {
+    switch (this.guidedTourStage) {
+      case 'notStarted': return 'Hi! I’m Mina. Press E again and I’ll show you a few favorite campus spots.'
+      case 'library': return 'First stop: the campus library. It is just east of the main path.'
+      case 'courtyard': return 'Nice work. Continue north to the courtyard fountain.'
+      case 'keepsakes': return 'There are three ATA keepsakes hidden around campus. See if you can find them all.'
+      case 'returnToMina': return 'You found them! Come back and press E to wrap up our tour.'
+      case 'complete': return 'Thanks for taking the tour. Enjoy exploring the campus!'
+    }
+  }
+
+  private advanceGuidedTour() {
+    if (this.guidedTourStage === 'notStarted') {
+      this.guidedTourStage = 'library'
+      this.showTaskToast('Mina started your guided tour', 'TOUR STARTED')
+      this.renderTasks()
+    } else if (this.guidedTourStage === 'returnToMina') {
+      this.guidedTourStage = 'complete'
+      this.showTaskToast('You completed Mina’s campus tour', 'TOUR COMPLETE')
+      this.renderTasks()
+    }
   }
 
   private showTaskToast(label: string, heading = 'OBJECTIVE COMPLETE') {
@@ -440,9 +536,11 @@ export class GameWorld {
   
   private createLighting() {
     const ambientLight = new THREE.HemisphereLight(0xe4f2ff, 0x53634a, 1.45)
+    this.skyLight = ambientLight
     this.scene.add(ambientLight)
 
     const sunlight = new THREE.DirectionalLight(0xffedcf, 2.2)
+    this.sunlight = sunlight
     sunlight.position.set(-18, 30, 14)
     sunlight.castShadow = true
     sunlight.shadow.mapSize.set(2048, 2048)
@@ -453,6 +551,39 @@ export class GameWorld {
     sunlight.shadow.bias = -0.0002
 
     this.scene.add(sunlight)
+  }
+
+  private updateAtmosphere(delta: number) {
+    this.dayPhase = (this.dayPhase + delta / this.dayCycleSeconds) % 1
+    const angle = this.dayPhase * Math.PI * 2
+    const sunHeight = Math.sin(angle)
+    const daylight = THREE.MathUtils.clamp(sunHeight * 1.35 + 0.12, 0, 1)
+    const nightAmount = 1 - daylight
+
+    if (this.sunlight) {
+      this.sunlight.position.set(Math.cos(angle) * 32, 4 + Math.max(0, sunHeight) * 30, Math.sin(angle) * 32)
+      this.sunlight.intensity = 0.08 + daylight * 2.15
+      this.sunlight.color.copy(this.sunsetSunColor).lerp(this.middaySunColor, daylight)
+    }
+    if (this.skyLight) {
+      this.skyLight.intensity = 0.35 + daylight * 1.1
+      this.skyLight.color.copy(this.nightSkyColor).lerp(this.daySkyColor, daylight)
+      this.skyLight.groundColor.copy(this.nightGroundColor).lerp(this.dayGroundColor, daylight)
+    }
+
+    this.currentSkyColor.copy(this.nightBackgroundColor).lerp(this.dayBackgroundColor, daylight)
+    if (this.scene.background instanceof THREE.Color) this.scene.background.copy(this.currentSkyColor)
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.copy(this.currentSkyColor)
+    this.renderer.toneMappingExposure = 0.72 + daylight * 0.36
+    for (const light of this.nightLights) light.intensity = 0.08 + nightAmount * 3.2
+
+    if (this.timeElement) {
+      const minutes = Math.floor((360 + this.dayPhase * 1440) % 1440)
+      const hours = Math.floor(minutes / 60).toString().padStart(2, '0')
+      const minutePart = (minutes % 60).toString().padStart(2, '0')
+      const period = daylight > 0.62 ? 'DAY' : daylight > 0.12 ? 'DUSK' : 'NIGHT'
+      this.timeElement.textContent = `${hours}:${minutePart} · ${period}`
+    }
   }
 
   private createGround() {
@@ -544,6 +675,8 @@ export class GameWorld {
 
     // Main campus paths
     createPath(0, 5, 5, 35)
+    createPath(0, 29, 4.2, 20)
+    createPath(8, -6, 16, 3.8)
     createPath(-6, -8, 18, 3)
     createPath(6, -15, 3, 25)
 
@@ -574,36 +707,6 @@ export class GameWorld {
 
     createSidewalk(-6, -6.2, 18, 0.3)
     createSidewalk(-6, -9.8, 18, 0.3)
-  }
-
-  private createBuilding(
-    x: number,
-    z: number,
-    width: number,
-    height: number,
-    depth: number,
-    color: number
-  ) {
-    const geometry = new THREE.BoxGeometry(
-      width,
-      height,
-      depth
-    )
-
-    const material = new THREE.MeshStandardMaterial({
-      color
-    })
-
-    const building = new THREE.Mesh(geometry, material)
-
-    building.position.set(x, height / 2, z)
-    building.castShadow = true
-    building.receiveShadow = true
-
-    this.scene.add(building)
-
-    const box = new THREE.Box3().setFromObject(building)
-    this.obstacles.push(box)
   }
 
   private createEnterableBuilding(
@@ -694,7 +797,7 @@ export class GameWorld {
   private createBuildings() {
     this.createEnterableBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
     this.createEnterableBuilding(-12, -5, 7, 6, 8, 0xb9c2c5, 2.4)
-    this.createBuilding(13, -8, 8, 10, 7, 0xc8c1b4)
+    this.createEnterableBuilding(13, -8, 8, 10, 7, 0xc8c1b4, 2.6)
   }
 
   private createMainBuildingInterior() {
@@ -853,6 +956,82 @@ export class GameWorld {
     }
   }
 
+  private createLibraryInterior() {
+    const shelfMaterial = new THREE.MeshStandardMaterial({ color: 0x604733, roughness: 0.78 })
+    const shelfEdgeMaterial = new THREE.MeshStandardMaterial({ color: 0x382a23, roughness: 0.72 })
+    const bookColors = [0x476d70, 0x8c5a48, 0x566981, 0x97783f, 0x466653]
+
+    for (const side of [-1, 1]) {
+      const shelfX = 13 + side * 3.1
+      const bookcase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 2.55, 4.65),
+        shelfMaterial
+      )
+      bookcase.position.set(shelfX, 1.3, -8)
+      bookcase.castShadow = true
+      bookcase.receiveShadow = true
+      this.scene.add(bookcase)
+      this.obstacles.push(new THREE.Box3().setFromObject(bookcase))
+
+      for (const y of [0.48, 1.18, 1.88, 2.56]) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 4.72), shelfEdgeMaterial)
+        shelf.position.set(shelfX, y, -8)
+        shelf.castShadow = true
+        this.scene.add(shelf)
+      }
+
+      for (let row = 0; row < 3; row++) {
+        for (let book = 0; book < 8; book++) {
+          const color = bookColors[(book + row + (side === 1 ? 2 : 0)) % bookColors.length]
+          const bookMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.15, 0.42 + (book % 3) * 0.06, 0.27),
+            new THREE.MeshStandardMaterial({ color, roughness: 0.86 })
+          )
+          const inwardOffset = -side * 0.37
+          bookMesh.position.set(shelfX + inwardOffset, 0.78 + row * 0.7, -9.75 + book * 0.5)
+          bookMesh.castShadow = true
+          this.scene.add(bookMesh)
+        }
+      }
+    }
+
+    const tableMaterial = new THREE.MeshStandardMaterial({ color: 0x856548, roughness: 0.75 })
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 1.05), tableMaterial)
+    table.position.set(13, 0.85, -8.1)
+    table.castShadow = true
+    this.scene.add(table)
+    this.obstacles.push(new THREE.Box3().setFromObject(table))
+    for (const x of [12.1, 13.9]) {
+      for (const z of [-8.45, -7.75]) {
+        const leg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.8, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0x47372c })
+        )
+        leg.position.set(x, 0.42, z)
+        this.scene.add(leg)
+      }
+    }
+
+    const book = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.08, 0.3),
+      new THREE.MeshStandardMaterial({ color: 0x568b87, roughness: 0.84 })
+    )
+    book.position.set(13, 0.97, -8.1)
+    this.scene.add(book)
+
+    for (const x of [11, 15]) {
+      const light = new THREE.PointLight(0xffe6c6, 6, 5, 2)
+      light.position.set(x, 8.7, -8)
+      this.scene.add(light)
+      const fixture = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.08, 0.3),
+        new THREE.MeshStandardMaterial({ color: 0xe7d5ab, emissive: 0xffd791, emissiveIntensity: 0.4 })
+      )
+      fixture.position.set(x, 9.65, -8)
+      this.scene.add(fixture)
+    }
+  }
+
   private createBuildingDetails() {
     // Main building windows
     const windowMaterial = new THREE.MeshStandardMaterial({
@@ -912,7 +1091,7 @@ export class GameWorld {
       const rows = building.height === 6 ? [2, 4.5] : [2, 5, 8]
       for (const column of columns) {
         for (const row of rows) {
-          if (building.width === 7 && column === 0 && row === 2) continue
+          if ((building.width === 7 || building.width === 8) && column === 0 && row === 2) continue
           const windowMesh = new THREE.Mesh(
             new THREE.BoxGeometry(1.05, 1.35, 0.12), windowMaterial
           )
@@ -931,12 +1110,12 @@ export class GameWorld {
         }
       }
 
-      if (building.width === 7) {
+      if (building.width === 7 || building.width === 8) {
         const doorLeaf = new THREE.Mesh(
           new THREE.BoxGeometry(1.15, 2.45, 0.12),
           new THREE.MeshStandardMaterial({ color: 0x334a4b, metalness: 0.18, roughness: 0.58 })
         )
-        doorLeaf.position.set(-10.82, 1.23, -1.55)
+        doorLeaf.position.set(building.x + 1.18, 1.23, frontZ - 0.61)
         doorLeaf.rotation.y = Math.PI / 2
         this.scene.add(doorLeaf)
         for (const side of [-1, 1]) {
@@ -944,7 +1123,7 @@ export class GameWorld {
             new THREE.BoxGeometry(0.2, 2.95, 0.28),
             new THREE.MeshStandardMaterial({ color: 0xe0ded4, roughness: 0.82 })
           )
-          pier.position.set(-12 + side * 1.3, 1.475, -0.94)
+          pier.position.set(building.x + side * 1.3, 1.475, frontZ)
           this.scene.add(pier)
         }
       }
@@ -1077,6 +1256,10 @@ this.obstacles.push(treeBox)
       )
       lantern.position.set(5, 5.05, i * 10)
       this.scene.add(lantern)
+      const nightLight = new THREE.PointLight(0xffd69b, 0.08, 14, 2)
+      nightLight.position.set(5, 4.65, i * 10)
+      this.scene.add(nightLight)
+      this.nightLights.push(nightLight)
     }
 
     // Trash bins
@@ -1090,6 +1273,90 @@ this.obstacles.push(treeBox)
 
       bin.position.set(-5 + i * 10, 0.6, 12)
       this.scene.add(bin)
+    }
+  }
+
+  private createCourtyard() {
+    const stone = new THREE.Mesh(
+      new THREE.CircleGeometry(10.5, 48),
+      new THREE.MeshStandardMaterial({ color: 0xaaa99f, roughness: 0.94 })
+    )
+    stone.rotation.x = -Math.PI / 2
+    stone.position.set(0, 0.055, 38)
+    stone.receiveShadow = true
+    this.scene.add(stone)
+
+    const border = new THREE.Mesh(
+      new THREE.TorusGeometry(10.35, 0.13, 8, 64),
+      new THREE.MeshStandardMaterial({ color: 0xd3cbb9, roughness: 0.82 })
+    )
+    border.rotation.x = Math.PI / 2
+    border.position.set(0, 0.12, 38)
+    border.receiveShadow = true
+    this.scene.add(border)
+
+    const fountainMaterial = new THREE.MeshStandardMaterial({ color: 0x697b7b, roughness: 0.72, metalness: 0.18 })
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.58, 0.5, 28), fountainMaterial)
+    basin.position.set(0, 0.38, 38)
+    basin.castShadow = true
+    basin.receiveShadow = true
+    this.scene.add(basin)
+    this.obstacles.push(new THREE.Box3().setFromObject(basin))
+
+    const water = new THREE.Mesh(
+      new THREE.CircleGeometry(1.18, 28),
+      new THREE.MeshStandardMaterial({ color: 0x55aeb0, roughness: 0.24, metalness: 0.35, emissive: 0x164c51, emissiveIntensity: 0.22 })
+    )
+    water.rotation.x = -Math.PI / 2
+    water.position.set(0, 0.64, 38)
+    this.scene.add(water)
+
+    const column = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.34, 1.2, 12),
+      new THREE.MeshStandardMaterial({ color: 0xd2c7af, roughness: 0.72 })
+    )
+    column.position.set(0, 1.18, 38)
+    column.castShadow = true
+    this.scene.add(column)
+    this.obstacles.push(new THREE.Box3().setFromObject(column))
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.38, 16, 12),
+      new THREE.MeshStandardMaterial({ color: 0x77d2cc, emissive: 0x246e6d, emissiveIntensity: 0.42, roughness: 0.32 })
+    )
+    orb.position.set(0, 1.95, 38)
+    this.scene.add(orb)
+
+    const benchMaterial = new THREE.MeshStandardMaterial({ color: 0x705039, roughness: 0.78 })
+    for (const z of [34, 42]) {
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.7), benchMaterial)
+      bench.position.set(0, 0.62, z)
+      bench.castShadow = true
+      this.scene.add(bench)
+      this.obstacles.push(new THREE.Box3().setFromObject(bench))
+      for (const x of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.58, 0.55), fountainMaterial)
+        leg.position.set(x, 0.3, z)
+        this.scene.add(leg)
+      }
+    }
+
+    const lampPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.09, 3.8, 10),
+      new THREE.MeshStandardMaterial({ color: 0x2d3b3e, metalness: 0.5, roughness: 0.42 })
+    )
+    const lanternMaterial = new THREE.MeshStandardMaterial({ color: 0xe7d5ab, emissive: 0xffd791, emissiveIntensity: 0.45 })
+    for (const x of [-8.7, 8.7]) {
+      const post = lampPost.clone()
+      post.position.set(x, 1.9, 38)
+      post.castShadow = true
+      this.scene.add(post)
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), lanternMaterial)
+      lantern.position.set(x, 3.9, 38)
+      this.scene.add(lantern)
+      const nightLight = new THREE.PointLight(0xffd69b, 0.08, 12, 2)
+      nightLight.position.set(x, 3.55, 38)
+      this.scene.add(nightLight)
+      this.nightLights.push(nightLight)
     }
   }
 
@@ -1314,6 +1581,14 @@ this.obstacles.push(treeBox)
     document.body.appendChild(this.locationElement)
   }
 
+  private createTimeDisplay() {
+    this.timeElement = document.createElement('div')
+    this.timeElement.id = 'time-display'
+    this.timeElement.textContent = '12:00 · DAY'
+    this.timeElement.setAttribute('aria-label', 'Campus time of day')
+    document.body.appendChild(this.timeElement)
+  }
+
   private createTaskPanel() {
     const panel = document.createElement('div')
     panel.id = 'task-panel'
@@ -1359,6 +1634,14 @@ this.obstacles.push(treeBox)
 
     ctx.fillRect(center - 2.5 * scale, center - 35 * scale, 5 * scale, 35 * scale)
     ctx.fillRect(center - 15 * scale, center + 5 * scale, 18 * scale, 3 * scale)
+    ctx.fillRect(center - 2.1 * scale, center + 19 * scale, 4.2 * scale, 20 * scale)
+    ctx.fillRect(center, center - 7.9 * scale, 16 * scale, 3.8 * scale)
+
+    // New north courtyard plaza
+    ctx.fillStyle = '#aaa99f'
+    ctx.beginPath()
+    ctx.arc(center, center + 38 * scale, 10.5 * scale, 0, Math.PI * 2)
+    ctx.fill()
 
     // Buildings
     ctx.fillStyle = '#d5d0c4'
@@ -1377,7 +1660,7 @@ this.obstacles.push(treeBox)
       8 * scale
     )
 
-    ctx.fillStyle = '#c8c1b4'
+    ctx.fillStyle = '#a39b8d'
     ctx.fillRect(
       center + 9 * scale,
       center - 11.5 * scale,
@@ -1404,6 +1687,7 @@ this.obstacles.push(treeBox)
       this.updateMovement(delta)
       this.updateCampusNpcs()
       this.updateKeepsakeAnimation(delta)
+      this.updateAtmosphere(delta)
     }
 
     this.updateMinimap()
@@ -1434,6 +1718,7 @@ this.obstacles.push(treeBox)
     this.staminaElement?.remove()
     this.minimapElement?.remove()
     this.locationElement?.remove()
+    this.timeElement?.remove()
     this.controlsElement?.remove()
     this.taskPanelElement?.remove()
     this.pauseOverlay?.remove()
