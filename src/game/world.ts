@@ -72,6 +72,7 @@ export class GameWorld {
     this.createBuildings()
     this.createBuildingDetails()
     this.createMainBuildingInterior()
+    this.createNorthWingInterior()
     this.createTrees()
     this.createCampusProps()
     this.createInfoPanel()
@@ -638,6 +639,79 @@ export class GameWorld {
       this.scene.add(ceilingPanel)
       const light = new THREE.PointLight(0xffe6c6, 5, 4, 2)
       light.position.set(x, 7.2, -12)
+      this.scene.add(light)
+    }
+  }
+
+  private createNorthWingInterior() {
+    const deskMaterial = new THREE.MeshStandardMaterial({ color: 0x59483c, roughness: 0.72 })
+    const tealMaterial = new THREE.MeshStandardMaterial({ color: 0x386f70, roughness: 0.82 })
+    const upholsteryMaterial = new THREE.MeshStandardMaterial({ color: 0x547b79, roughness: 0.88 })
+    const wallPanelMaterial = new THREE.MeshStandardMaterial({ color: 0xeee9dc, roughness: 0.9 })
+
+    const addSolid = (size: [number, number, number], position: [number, number, number], material: THREE.Material) => {
+      const object = new THREE.Mesh(new THREE.BoxGeometry(...size), material)
+      object.position.set(...position)
+      object.castShadow = true
+      object.receiveShadow = true
+      this.scene.add(object)
+      this.obstacles.push(new THREE.Box3().setFromObject(object))
+      return object
+    }
+
+    // Compact reception desk near the back wall, with a clear approach from
+    // the entrance and room to pass around either side.
+    addSolid([2.35, 0.92, 0.78], [-12, 0.5, -7.55], deskMaterial)
+    addSolid([2.55, 0.13, 0.9], [-12, 1.02, -7.55], tealMaterial)
+    addSolid([1.25, 0.52, 0.09], [-12, 1.42, -7.1], wallPanelMaterial)
+    addSolid([0.72, 0.42, 0.06], [-12, 1.7, -7.05], tealMaterial)
+
+    // Waiting seats line the side walls and leave a broad route down the room.
+    for (const side of [-1, 1]) {
+      const x = -12 + side * 2.25
+      addSolid([1.65, 0.2, 0.7], [x, 0.52, -4.2], upholsteryMaterial)
+      addSolid([1.65, 0.72, 0.16], [x, 0.9, -4.48], upholsteryMaterial)
+      for (const legX of [-0.62, 0.62]) {
+        addSolid([0.08, 0.42, 0.08], [x + legX, 0.22, -4.2], deskMaterial)
+      }
+
+      const sideBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 1.25, 1.7),
+        side === -1 ? tealMaterial : wallPanelMaterial
+      )
+      sideBoard.position.set(-12 + side * 3.32, 2.8, -6.2)
+      this.scene.add(sideBoard)
+    }
+
+    // A low planter softens the room and helps it read as a shared campus
+    // reception area rather than another classroom.
+    addSolid([1.25, 0.34, 0.72], [-14.45, 0.24, -2.45], deskMaterial)
+    for (const [offsetX, offsetZ] of [[-0.35, 0], [0, 0.12], [0.35, -0.08]]) {
+      const plant = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0x668453, roughness: 1 })
+      )
+      plant.position.set(-14.45 + offsetX, 0.72, -2.45 + offsetZ)
+      plant.castShadow = true
+      this.scene.add(plant)
+    }
+
+    // Warm ceiling lights and a simple campus map panel finish the room.
+    const mapPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 1.35, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xbed0c4, roughness: 0.86 })
+    )
+    mapPanel.position.set(-12, 3.1, -8.78)
+    this.scene.add(mapPanel)
+    for (const x of [-13.7, -10.3]) {
+      const fixture = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.08, 0.34),
+        new THREE.MeshStandardMaterial({ color: 0xe7d5ab, emissive: 0xffd791, emissiveIntensity: 0.38 })
+      )
+      fixture.position.set(x, 5.65, -5)
+      this.scene.add(fixture)
+      const light = new THREE.PointLight(0xffe8c9, 6, 5.5, 2)
+      light.position.set(x, 5.35, -5)
       this.scene.add(light)
     }
   }
