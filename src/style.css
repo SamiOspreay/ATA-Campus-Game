@@ -905,7 +905,12 @@ h1 span {
     top: 12px;
     left: 12px;
     width: min(220px, calc(100vw - 24px));
+    max-height: 190px;
     padding: 13px 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(118, 198, 193, 0.55) transparent;
   }
 
   #task-panel h2 {
