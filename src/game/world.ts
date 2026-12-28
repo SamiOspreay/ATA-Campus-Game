@@ -1,5 +1,25 @@
 import * as THREE from 'three'
 
+type CampusNpc = {
+  group: THREE.Group
+  torso: THREE.Mesh
+  limbs: THREE.Mesh[]
+  name: string
+  dialogue: string
+  start: THREE.Vector3
+  end: THREE.Vector3
+  phase: number
+  pace: number
+}
+
+type CampusCollectible = {
+  title: string
+  group: THREE.Group
+  gem: THREE.Mesh
+  phase: number
+  collected: boolean
+}
+
 export class GameWorld {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
@@ -8,7 +28,8 @@ export class GameWorld {
   private infoElement: HTMLDivElement | null = null
   private canInteract = false
   private isInfoOpen = false
-  private interactionTarget: 'main' | 'secondary' | null = null
+  private interactionTarget: 'main' | 'secondary' | 'npc' | null = null
+  private nearbyNpc: CampusNpc | null = null
   private locationElement: HTMLDivElement | null = null
 
   private minimapElement: HTMLCanvasElement | null = null
@@ -35,8 +56,12 @@ export class GameWorld {
   private controlsElement: HTMLDivElement | null = null
   private explorationTasks = [
     { id: 'classroom', label: 'Visit the main classroom', complete: false },
-    { id: 'reception', label: 'Find the north wing reception', complete: false }
+    { id: 'reception', label: 'Find the north wing reception', complete: false },
+    { id: 'keepsakes', label: 'Find all 3 hidden ATA keepsakes', complete: false }
   ]
+  private campusNpcs: CampusNpc[] = []
+  private collectibles: CampusCollectible[] = []
+  private collectiblesFound = 0
 
   private obstacles: THREE.Box3[] = []
   private worldLimit = 65
@@ -87,6 +112,8 @@ export class GameWorld {
     this.createNorthWingInterior()
     this.createTrees()
     this.createCampusProps()
+    this.createCampusNpcs()
+    this.createHiddenKeepsakes()
     this.createInfoPanel()
     this.createStaminaBar()
     this.createMinimap()
@@ -264,13 +291,36 @@ export class GameWorld {
       this.interactionTarget = null
     }
 
+    this.nearbyNpc = null
+    let nearestNpcDistance = 3.2
+    for (const npc of this.campusNpcs) {
+      const distance = Math.hypot(
+        this.camera.position.x - npc.group.position.x,
+        this.camera.position.z - npc.group.position.z
+      )
+      if (distance < nearestNpcDistance) {
+        nearestNpcDistance = distance
+        this.nearbyNpc = npc
+      }
+    }
+    if (this.nearbyNpc) this.interactionTarget = 'npc'
+
     this.canInteract = this.interactionTarget !== null
 
     if (this.infoElement) {
       if (this.canInteract && !this.isInfoOpen) {
         this.infoElement.innerHTML = `
           <strong><kbd>E</kbd> TO INTERACT</strong>
-          <p>Discover this campus location.</p>
+          <p>${this.interactionTarget === 'npc' && this.nearbyNpc
+            ? `Say hello to ${this.nearbyNpc.name}.`
+            : 'Discover this campus location.'}</p>
+        `
+        this.infoElement.style.display = 'block'
+      } else if (this.isInfoOpen && this.interactionTarget === 'npc' && this.nearbyNpc) {
+        this.infoElement.innerHTML = `
+          <strong>${this.nearbyNpc.name}</strong>
+          <p>${this.nearbyNpc.dialogue}</p>
+          <p>Press E to close.</p>
         `
         this.infoElement.style.display = 'block'
       } else if (this.isInfoOpen && this.interactionTarget === 'main') {
@@ -324,8 +374,26 @@ export class GameWorld {
     const classroomReached = Math.abs(x) < 2.2 && z > -13.1 && z < -10.15
     const receptionReached = Math.abs(x + 12) < 1.5 && z > -6.9 && z < -5.7
 
+    for (const keepsake of this.collectibles) {
+      if (keepsake.collected) continue
+      const distance = Math.hypot(
+        x - keepsake.group.position.x,
+        z - keepsake.group.position.z
+      )
+      if (distance < 1.65) {
+        keepsake.collected = true
+        this.collectiblesFound++
+        this.scene.remove(keepsake.group)
+        this.showTaskToast(`${keepsake.title} · ${this.collectiblesFound}/${this.collectibles.length}`, 'KEEPSAKE FOUND')
+      }
+    }
+
     for (const task of this.explorationTasks) {
-      const reached = task.id === 'classroom' ? classroomReached : receptionReached
+      const reached = task.id === 'classroom'
+        ? classroomReached
+        : task.id === 'reception'
+          ? receptionReached
+          : this.collectiblesFound === this.collectibles.length
       if (reached && !task.complete) {
         task.complete = true
         this.showTaskToast(task.label)
@@ -346,14 +414,14 @@ export class GameWorld {
         ${this.explorationTasks.map(task => `
           <li class="${task.complete ? 'is-complete' : ''}">
             <span class="task-check" aria-hidden="true">${task.complete ? '✓' : ''}</span>
-            <span>${task.label}</span>
+            <span>${task.label}${task.id === 'keepsakes' ? ` (${this.collectiblesFound}/${this.collectibles.length})` : ''}</span>
           </li>
         `).join('')}
       </ul>
     `
   }
 
-  private showTaskToast(label: string) {
+  private showTaskToast(label: string, heading = 'OBJECTIVE COMPLETE') {
     let toast = document.querySelector<HTMLDivElement>('#task-toast')
     if (!toast) {
       toast = document.createElement('div')
@@ -362,7 +430,7 @@ export class GameWorld {
       toast.setAttribute('aria-live', 'polite')
       document.body.appendChild(toast)
     }
-    toast.innerHTML = `<span>OBJECTIVE COMPLETE</span><strong>${label}</strong>`
+    toast.innerHTML = `<span>${heading}</span><strong>${label}</strong>`
     toast.classList.remove('task-toast-visible')
     requestAnimationFrame(() => toast?.classList.add('task-toast-visible'))
     window.clearTimeout(this.taskToastTimeout)
@@ -1025,6 +1093,165 @@ this.obstacles.push(treeBox)
     }
   }
 
+  private createCampusNpcs() {
+    const characters = [
+      {
+        name: 'Mina',
+        dialogue: 'Morning! The main classroom is just through the front doors.',
+        x: -7.5, startZ: 18, endZ: 25, shirt: 0x4d8c86, hair: 0x33251f
+      },
+      {
+        name: 'Emre',
+        dialogue: 'The north wing reception is a good place to get your bearings.',
+        x: 10, startZ: 2, endZ: 10, shirt: 0xc07b53, hair: 0x302a27
+      },
+      {
+        name: 'Luca',
+        dialogue: 'There are three ATA keepsakes tucked around campus. Keep your eyes open!',
+        x: 25, startZ: 8, endZ: 18, shirt: 0x637da1, hair: 0x63442e
+      }
+    ]
+
+    for (const [index, character] of characters.entries()) {
+      const group = new THREE.Group()
+      group.position.set(character.x, 0, character.startZ)
+
+      const shirt = new THREE.MeshStandardMaterial({ color: character.shirt, roughness: 0.84 })
+      const pants = new THREE.MeshStandardMaterial({ color: 0x34434a, roughness: 0.88 })
+      const skin = new THREE.MeshStandardMaterial({ color: 0xc99472, roughness: 0.94 })
+      const hair = new THREE.MeshStandardMaterial({ color: character.hair, roughness: 0.98 })
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.39, 0.96, 12), shirt)
+      torso.position.y = 1.15
+      group.add(torso)
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), skin)
+      head.position.y = 1.83
+      group.add(head)
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.275, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hair)
+      hairCap.position.y = 1.9
+      group.add(hairCap)
+
+      for (const eyeX of [-0.09, 0.09]) {
+        const eye = new THREE.Mesh(
+          new THREE.SphereGeometry(0.025, 8, 6),
+          new THREE.MeshStandardMaterial({ color: 0x252525 })
+        )
+        eye.position.set(eyeX, 1.84, 0.244)
+        group.add(eye)
+      }
+
+      const limbs: THREE.Mesh[] = []
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.62, 8), pants)
+        leg.position.set(side * 0.16, 0.42, 0)
+        group.add(leg)
+        limbs.push(leg)
+
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.105, 0.68, 8), shirt)
+        arm.position.set(side * 0.42, 1.16, 0)
+        arm.rotation.z = side * -0.12
+        group.add(arm)
+        limbs.push(arm)
+      }
+
+      group.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true
+          object.receiveShadow = true
+        }
+      })
+      this.scene.add(group)
+      this.campusNpcs.push({
+        group,
+        torso,
+        limbs,
+        name: character.name,
+        dialogue: character.dialogue,
+        start: new THREE.Vector3(character.x, 0, character.startZ),
+        end: new THREE.Vector3(character.x, 0, character.endZ),
+        phase: index * 0.73,
+        pace: 0.075 + index * 0.008
+      })
+    }
+  }
+
+  private updateCampusNpcs() {
+    const time = this.clock.elapsedTime
+    for (const npc of this.campusNpcs) {
+      const cycle = (time * npc.pace + npc.phase) % 2
+      const progress = cycle <= 1 ? cycle : 2 - cycle
+      npc.group.position.lerpVectors(npc.start, npc.end, progress)
+      npc.group.position.y = Math.abs(Math.sin(time * 4 + npc.phase)) * 0.025
+      const forward = npc.end.clone().sub(npc.start)
+      if (cycle > 1) forward.negate()
+      npc.group.rotation.y = Math.atan2(forward.x, forward.z)
+
+      const stride = Math.sin(time * 7 + npc.phase * Math.PI) * 0.34
+      npc.limbs.forEach((limb, index) => {
+        limb.rotation.x = index % 2 === 0 ? stride : -stride
+      })
+      npc.torso.rotation.z = Math.sin(time * 3 + npc.phase) * 0.025
+    }
+  }
+
+  private createHiddenKeepsakes() {
+    const designs = [
+      { title: 'ATA Crest', x: -7, z: 21, color: 0x69d7ce },
+      { title: 'Old Campus Key', x: 18, z: -21, color: 0xf0bd68 },
+      { title: 'Student Journal', x: 12, z: 31, color: 0x9caeff }
+    ]
+
+    for (const [index, design] of designs.entries()) {
+      const group = new THREE.Group()
+      group.position.set(design.x, 0, design.z)
+      const pedestal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.46, 0.2, 16),
+        new THREE.MeshStandardMaterial({ color: 0x263e43, metalness: 0.5, roughness: 0.52 })
+      )
+      pedestal.position.y = 0.1
+      group.add(pedestal)
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.43, 0.035, 8, 28),
+        new THREE.MeshStandardMaterial({ color: design.color, emissive: design.color, emissiveIntensity: 0.32 })
+      )
+      ring.rotation.x = Math.PI / 2
+      ring.position.y = 0.27
+      group.add(ring)
+
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.3, 0),
+        new THREE.MeshStandardMaterial({
+          color: design.color,
+          emissive: design.color,
+          emissiveIntensity: 0.75,
+          metalness: 0.25,
+          roughness: 0.3
+        })
+      )
+      gem.position.y = 0.68
+      gem.castShadow = true
+      group.add(gem)
+      const glow = new THREE.PointLight(design.color, 2.2, 4, 2)
+      glow.position.y = 0.9
+      group.add(glow)
+
+      this.scene.add(group)
+      this.collectibles.push({ title: design.title, group, gem, phase: index * 1.4, collected: false })
+    }
+  }
+
+  private updateKeepsakeAnimation(delta: number) {
+    const time = this.clock.elapsedTime
+    for (const keepsake of this.collectibles) {
+      if (keepsake.collected) continue
+      keepsake.group.rotation.y += delta * 0.32
+      keepsake.gem.rotation.y += delta * 0.8
+      keepsake.gem.rotation.x = Math.sin(time * 1.3 + keepsake.phase) * 0.16
+      keepsake.gem.position.y = 0.68 + Math.sin(time * 1.8 + keepsake.phase) * 0.08
+    }
+  }
+
   private createInfoPanel() {
     this.infoElement = document.createElement('div')
     this.infoElement.id = 'interaction-info'
@@ -1173,7 +1400,11 @@ this.obstacles.push(treeBox)
 
     const delta = Math.min(this.clock.getDelta(), 0.05)
 
-    if (!this.isPaused) this.updateMovement(delta)
+    if (!this.isPaused) {
+      this.updateMovement(delta)
+      this.updateCampusNpcs()
+      this.updateKeepsakeAnimation(delta)
+    }
 
     this.updateMinimap()
     this.renderer.render(this.scene, this.camera)
