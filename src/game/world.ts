@@ -71,6 +71,7 @@ export class GameWorld {
     this.createGround()
     this.createBuildings()
     this.createBuildingDetails()
+    this.createMainBuildingInterior()
     this.createTrees()
     this.createCampusProps()
     this.createInfoPanel()
@@ -556,6 +557,89 @@ export class GameWorld {
     this.createEnterableBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
     this.createEnterableBuilding(-12, -5, 7, 6, 8, 0xb9c2c5, 2.4)
     this.createBuilding(13, -8, 8, 10, 7, 0xc8c1b4)
+  }
+
+  private createMainBuildingInterior() {
+    const deskMaterial = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 0.72 })
+    const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0x4b3930, roughness: 0.68 })
+    const chairMaterial = new THREE.MeshStandardMaterial({ color: 0x315e61, roughness: 0.8 })
+    const boardMaterial = new THREE.MeshStandardMaterial({ color: 0x203b3d, roughness: 0.7 })
+    const trimMaterial = new THREE.MeshStandardMaterial({ color: 0xd0c7b5, roughness: 0.85 })
+
+    const addSolid = (size: [number, number, number], position: [number, number, number], material: THREE.Material) => {
+      const object = new THREE.Mesh(new THREE.BoxGeometry(...size), material)
+      object.position.set(...position)
+      object.castShadow = true
+      object.receiveShadow = true
+      this.scene.add(object)
+      this.obstacles.push(new THREE.Box3().setFromObject(object))
+      return object
+    }
+
+    // Classroom desks sit on both sides of the entry route, leaving a clear
+    // central aisle for walking through the building.
+    for (const x of [-3.65, 3.65]) {
+      for (const z of [-11.15, -13.2]) {
+        addSolid([1.62, 0.14, 0.82], [x, 0.86, z], deskMaterial)
+        for (const legX of [-0.67, 0.67]) {
+          for (const legZ of [-0.29, 0.29]) {
+            addSolid([0.09, 0.78, 0.09], [x + legX, 0.43, z + legZ], edgeMaterial)
+          }
+        }
+
+        const chairZ = z + 0.9
+        addSolid([0.66, 0.12, 0.62], [x, 0.48, chairZ], chairMaterial)
+        addSolid([0.66, 0.62, 0.1], [x, 0.83, chairZ + 0.26], chairMaterial)
+        for (const legX of [-0.24, 0.24]) {
+          for (const legZ of [-0.2, 0.2]) {
+            addSolid([0.06, 0.46, 0.06], [x + legX, 0.23, chairZ + legZ], edgeMaterial)
+          }
+        }
+      }
+    }
+
+    // Instructor station and a large teaching board anchor the back wall.
+    addSolid([1.8, 0.95, 0.72], [0, 0.48, -14.05], deskMaterial)
+    addSolid([4.3, 1.65, 0.12], [0, 2.8, -14.78], boardMaterial)
+    addSolid([4.5, 0.12, 0.16], [0, 1.92, -14.7], trimMaterial)
+    addSolid([4.5, 0.12, 0.16], [0, 3.68, -14.7], trimMaterial)
+
+    // Bulletin boards and slim wall trims add classroom detail without
+    // narrowing the player path.
+    for (const side of [-1, 1]) {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 2.5), boardMaterial)
+      board.position.set(side * 5.72, 2.8, -12)
+      board.castShadow = true
+      this.scene.add(board)
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 5.2), trimMaterial)
+      trim.position.set(side * 5.72, 1.25, -12)
+      this.scene.add(trim)
+    }
+
+    const clockFace = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.34, 0.08, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf0eee4, roughness: 0.65 })
+    )
+    clockFace.rotation.x = Math.PI / 2
+    clockFace.position.set(0, 4.1, -14.72)
+    this.scene.add(clockFace)
+    const clockHand = new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, 0.22, 0.035),
+      new THREE.MeshStandardMaterial({ color: 0x26373a })
+    )
+    clockHand.position.set(0, 4.1, -14.65)
+    this.scene.add(clockHand)
+
+    const panelMaterial = new THREE.MeshStandardMaterial({ color: 0xc8bfae, roughness: 0.9 })
+    for (const x of [-4.6, -2.35, 2.35, 4.6]) {
+      const ceilingPanel = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.65), panelMaterial)
+      ceilingPanel.position.set(x, 7.72, -12)
+      this.scene.add(ceilingPanel)
+      const light = new THREE.PointLight(0xffe6c6, 5, 4, 2)
+      light.position.set(x, 7.2, -12)
+      this.scene.add(light)
+    }
   }
 
   private createBuildingDetails() {
