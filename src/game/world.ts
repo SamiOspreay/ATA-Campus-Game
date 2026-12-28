@@ -28,6 +28,12 @@ export class GameWorld {
   private staminaRecovery = 20
   private isRunning = false
   private staminaElement: HTMLDivElement | null = null
+  private taskPanelElement: HTMLDivElement | null = null
+  private taskToastTimeout = 0
+  private explorationTasks = [
+    { id: 'classroom', label: 'Visit the main classroom', complete: false },
+    { id: 'reception', label: 'Find the north wing reception', complete: false }
+  ]
 
   private obstacles: THREE.Box3[] = []
   private worldLimit = 65
@@ -80,6 +86,7 @@ export class GameWorld {
     this.createMinimap()
     this.createControlsOverlay()
     this.createLocationDisplay()
+    this.createTaskPanel()
 
     // Initialize controls
     this.setupControls()
@@ -297,7 +304,58 @@ export class GameWorld {
       }
     }
 
-    
+    this.updateExplorationTasks()
+  }
+
+  private updateExplorationTasks() {
+    const x = this.camera.position.x
+    const z = this.camera.position.z
+    const classroomReached = Math.abs(x) < 2.2 && z > -13.1 && z < -10.15
+    const receptionReached = Math.abs(x + 12) < 1.5 && z > -6.9 && z < -5.7
+
+    for (const task of this.explorationTasks) {
+      const reached = task.id === 'classroom' ? classroomReached : receptionReached
+      if (reached && !task.complete) {
+        task.complete = true
+        this.showTaskToast(task.label)
+        this.renderTasks()
+      }
+    }
+  }
+
+  private renderTasks() {
+    if (!this.taskPanelElement) return
+    this.taskPanelElement.innerHTML = `
+      <div class="task-panel-heading">
+        <span class="task-eyebrow">CAMPUS JOURNAL</span>
+        <span class="task-progress">${this.explorationTasks.filter(task => task.complete).length}/${this.explorationTasks.length}</span>
+      </div>
+      <h2>Explore the campus</h2>
+      <ul>
+        ${this.explorationTasks.map(task => `
+          <li class="${task.complete ? 'is-complete' : ''}">
+            <span class="task-check" aria-hidden="true">${task.complete ? '✓' : ''}</span>
+            <span>${task.label}</span>
+          </li>
+        `).join('')}
+      </ul>
+    `
+  }
+
+  private showTaskToast(label: string) {
+    let toast = document.querySelector<HTMLDivElement>('#task-toast')
+    if (!toast) {
+      toast = document.createElement('div')
+      toast.id = 'task-toast'
+      toast.setAttribute('role', 'status')
+      toast.setAttribute('aria-live', 'polite')
+      document.body.appendChild(toast)
+    }
+    toast.innerHTML = `<span>OBJECTIVE COMPLETE</span><strong>${label}</strong>`
+    toast.classList.remove('task-toast-visible')
+    requestAnimationFrame(() => toast?.classList.add('task-toast-visible'))
+    window.clearTimeout(this.taskToastTimeout)
+    this.taskToastTimeout = window.setTimeout(() => toast?.classList.remove('task-toast-visible'), 2800)
   }
 
   
@@ -1017,6 +1075,16 @@ this.obstacles.push(treeBox)
     document.body.appendChild(this.locationElement)
   }
 
+  private createTaskPanel() {
+    const panel = document.createElement('div')
+    panel.id = 'task-panel'
+    panel.setAttribute('role', 'region')
+    panel.setAttribute('aria-label', 'Campus exploration objectives')
+    this.taskPanelElement = panel
+    document.body.appendChild(panel)
+    this.renderTasks()
+  }
+
   private updateMinimap() {
     if (!this.minimapContext || !this.minimapElement) return
 
@@ -1101,6 +1169,7 @@ this.obstacles.push(treeBox)
     window.removeEventListener('blur', this.handleBlur)
 
     document.removeEventListener('mousemove', this.handleMouseMove)
+    window.clearTimeout(this.taskToastTimeout)
 
     if (document.pointerLockElement === this.renderer.domElement) {
       document.exitPointerLock()
