@@ -743,6 +743,85 @@ h1 span {
   font-weight: 600;
 }
 
+#pause-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5, 13, 19, 0.72);
+  backdrop-filter: blur(9px);
+}
+
+.pause-card {
+  width: min(440px, 100%);
+  padding: clamp(28px, 6vw, 48px);
+  text-align: center;
+  color: #eef4f1;
+  background: linear-gradient(145deg, rgba(20, 38, 48, 0.98), rgba(11, 25, 34, 0.98));
+  border: 1px solid rgba(118, 198, 193, 0.48);
+  border-radius: 14px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+  font-family: Inter, sans-serif;
+}
+
+.pause-eyebrow {
+  color: #76c6c1;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.pause-card h2 {
+  margin: 14px 0 10px;
+  font-family: Orbitron, sans-serif;
+  font-size: clamp(26px, 7vw, 38px);
+  letter-spacing: 2px;
+}
+
+.pause-card p {
+  max-width: 290px;
+  margin: 0 auto;
+  color: #a9bdc2;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+#resume-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 26px;
+  padding: 15px 18px;
+  color: #101820;
+  background: #76c6c1;
+  border: 1px solid #76c6c1;
+  font-family: Orbitron, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+#resume-button:hover {
+  color: #76c6c1;
+  background: transparent;
+}
+
+#resume-button span {
+  font-size: 17px;
+}
+
+.pause-card small {
+  display: block;
+  margin-top: 15px;
+  color: #829ba2;
+  font-size: 10px;
+}
+
 @media (max-width: 600px) {
   #task-panel {
     top: 12px;

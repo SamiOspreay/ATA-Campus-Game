@@ -30,6 +30,8 @@ export class GameWorld {
   private staminaElement: HTMLDivElement | null = null
   private taskPanelElement: HTMLDivElement | null = null
   private taskToastTimeout = 0
+  private pauseOverlay: HTMLDivElement | null = null
+  private isPaused = false
   private explorationTasks = [
     { id: 'classroom', label: 'Visit the main classroom', complete: false },
     { id: 'reception', label: 'Find the north wing reception', complete: false }
@@ -87,6 +89,7 @@ export class GameWorld {
     this.createControlsOverlay()
     this.createLocationDisplay()
     this.createTaskPanel()
+    this.createPauseOverlay()
 
     // Initialize controls
     this.setupControls()
@@ -105,13 +108,21 @@ export class GameWorld {
     window.addEventListener('blur', this.handleBlur)
 
     this.renderer.domElement.addEventListener('click', () => {
-      this.renderer.domElement.requestPointerLock()
+      if (!this.isPaused) this.renderer.domElement.requestPointerLock()
     })
 
     document.addEventListener('mousemove', this.handleMouseMove)
   }
 
   private handleKeyDown = (event: KeyboardEvent) => {
+    if (event.code === 'Escape') {
+      event.preventDefault()
+      if (this.isPaused) this.resumeGame()
+      else this.pauseGame()
+      return
+    }
+    if (this.isPaused) return
+
     this.keys[event.code] = true
 
     if (event.code === 'KeyE' && this.canInteract) {
@@ -152,7 +163,7 @@ export class GameWorld {
   }
 
   private updateMovement(delta: number) {
-      const direction = new THREE.Vector3()
+    const direction = new THREE.Vector3()
 
     const forward = new THREE.Vector3(
       -Math.sin(this.yaw),
@@ -171,65 +182,37 @@ export class GameWorld {
     if (this.keys['KeyD']) direction.add(right)
     if (this.keys['KeyA']) direction.sub(right)
 
-    if (direction.lengthSq() > 0) {
-      direction.normalize()
+    const hasMovement = direction.lengthSq() > 0
+    this.isRunning =
+      hasMovement &&
+      (this.keys['ShiftLeft'] || this.keys['ShiftRight']) &&
+      this.stamina > 0
 
-      this.isRunning =
-        (this.keys['ShiftLeft'] || this.keys['ShiftRight']) &&
-        this.stamina > 0 &&
-        direction.lengthSq() > 0
+    if (this.isRunning) {
+      this.stamina = Math.max(0, this.stamina - this.staminaDrain * delta)
+    } else {
+      this.stamina = Math.min(this.maxStamina, this.stamina + this.staminaRecovery * delta)
+    }
 
-      if (this.isRunning) {
-        this.stamina = Math.max(
-          0,
-          this.stamina - this.staminaDrain * delta
-        )
-      } else {
-        this.stamina = Math.min(
-          this.maxStamina,
-          this.stamina + this.staminaRecovery * delta
-        )
-      }
+    const percentage = (this.stamina / this.maxStamina) * 100
+    const staminaFill = this.staminaElement?.querySelector<HTMLDivElement>('#stamina-fill')
+    if (staminaFill) {
+      staminaFill.style.width = `${percentage}%`
+      staminaFill.style.background = percentage > 50
+        ? '#35c9c3'
+        : percentage > 20 ? '#f0b44d' : '#e05252'
+    }
 
+    if (hasMovement) {
       const speed = this.isRunning ? this.runSpeed : this.moveSpeed
-      const staminaFill = document.querySelector<HTMLDivElement>('#stamina-fill')
-
-      if (staminaFill) {
-        const percentage = (this.stamina / this.maxStamina) * 100
-
-        staminaFill.style.width = `${percentage}%`
-
-        if (percentage > 50) {
-          staminaFill.style.background = '#35c9c3'
-        } else if (percentage > 20) {
-          staminaFill.style.background = '#f0b44d'
-        } else {
-          staminaFill.style.background = '#e05252'
-        }
+      direction.normalize().multiplyScalar(speed * delta)
+      const nextX = this.camera.position.x + direction.x
+      if (this.isPositionBlocked(nextX, this.camera.position.z) === false) {
+        this.camera.position.x = nextX
       }
-
-      const movement = direction.multiplyScalar(speed * delta)
-
-      const nextPosition = this.camera.position.clone()
-      nextPosition.add(movement)
-
-      // Check world boundaries
-      const insideWorld =
-        Math.abs(nextPosition.x) < this.worldLimit &&
-        Math.abs(nextPosition.z) < this.worldLimit
-
-      // Check player collisions
-      const playerBox = new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(nextPosition.x, 1, nextPosition.z),
-        new THREE.Vector3(0.8, 2, 0.8)
-      )
-
-      const collides = this.obstacles.some(obstacle =>
-        playerBox.intersectsBox(obstacle)
-      )
-
-      if (insideWorld && !collides) {
-        this.camera.position.copy(nextPosition)
+      const nextZ = this.camera.position.z + direction.z
+      if (this.isPositionBlocked(this.camera.position.x, nextZ) === false) {
+        this.camera.position.z = nextZ
       }
     }
 
@@ -305,6 +288,28 @@ export class GameWorld {
     }
 
     this.updateExplorationTasks()
+  }
+
+  private isPositionBlocked(x: number, z: number) {
+    if (Math.abs(x) >= this.worldLimit || Math.abs(z) >= this.worldLimit) return true
+    const playerBox = new THREE.Box3().setFromCenterAndSize(
+      new THREE.Vector3(x, 1, z),
+      new THREE.Vector3(0.8, 2, 0.8)
+    )
+    return this.obstacles.some(obstacle => playerBox.intersectsBox(obstacle))
+  }
+
+  private pauseGame() {
+    this.isPaused = true
+    this.keys = {}
+    if (this.pauseOverlay) this.pauseOverlay.style.display = 'grid'
+    if (document.pointerLockElement === this.renderer.domElement) document.exitPointerLock()
+  }
+
+  private resumeGame() {
+    this.isPaused = false
+    if (this.pauseOverlay) this.pauseOverlay.style.display = 'none'
+    this.renderer.domElement.requestPointerLock()
   }
 
   private updateExplorationTasks() {
@@ -1085,6 +1090,23 @@ this.obstacles.push(treeBox)
     this.renderTasks()
   }
 
+  private createPauseOverlay() {
+    this.pauseOverlay = document.createElement('div')
+    this.pauseOverlay.id = 'pause-overlay'
+    this.pauseOverlay.style.display = 'none'
+    this.pauseOverlay.innerHTML = `
+      <div class="pause-card">
+        <span class="pause-eyebrow">ATA CAMPUS EXPLORER</span>
+        <h2>PAUSED</h2>
+        <p>Take a moment. The campus will be here when you are ready.</p>
+        <button id="resume-button" type="button">RESUME EXPLORING <span>→</span></button>
+        <small>Press ESC to resume</small>
+      </div>
+    `
+    document.body.appendChild(this.pauseOverlay)
+    this.pauseOverlay.querySelector<HTMLButtonElement>('#resume-button')?.addEventListener('click', () => this.resumeGame())
+  }
+
   private updateMinimap() {
     if (!this.minimapContext || !this.minimapElement) return
 
@@ -1144,7 +1166,7 @@ this.obstacles.push(treeBox)
 
     const delta = Math.min(this.clock.getDelta(), 0.05)
 
-    this.updateMovement(delta)
+    if (!this.isPaused) this.updateMovement(delta)
 
     this.updateMinimap()
     this.renderer.render(this.scene, this.camera)
@@ -1167,6 +1189,7 @@ this.obstacles.push(treeBox)
     window.removeEventListener('keydown', this.handleKeyDown)
     window.removeEventListener('keyup', this.handleKeyUp)
     window.removeEventListener('blur', this.handleBlur)
+    this.pauseOverlay?.remove()
 
     document.removeEventListener('mousemove', this.handleMouseMove)
     window.clearTimeout(this.taskToastTimeout)
