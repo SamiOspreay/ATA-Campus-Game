@@ -244,11 +244,6 @@ export class GameWorld {
   this.locationElement.textContent = location
 }
 
-    const distanceToBuilding = Math.sqrt(
-    Math.pow(this.camera.position.x, 2) +
-    Math.pow(this.camera.position.z + 12, 2)
-    )
-
     const distanceToMain = Math.sqrt(
       Math.pow(this.camera.position.x, 2) +
       Math.pow(this.camera.position.z + 12, 2)
@@ -301,22 +296,56 @@ export class GameWorld {
 
   
   private createLighting() {
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.5)
+    const ambientLight = new THREE.HemisphereLight(0xe4f2ff, 0x53634a, 1.45)
     this.scene.add(ambientLight)
 
-    const sunlight = new THREE.DirectionalLight(0xffffff, 2)
-    sunlight.position.set(15, 25, 10)
+    const sunlight = new THREE.DirectionalLight(0xffedcf, 2.2)
+    sunlight.position.set(-18, 30, 14)
     sunlight.castShadow = true
+    sunlight.shadow.mapSize.set(2048, 2048)
+    sunlight.shadow.camera.left = -45
+    sunlight.shadow.camera.right = 45
+    sunlight.shadow.camera.top = 45
+    sunlight.shadow.camera.bottom = -45
+    sunlight.shadow.bias = -0.0002
 
     this.scene.add(sunlight)
   }
 
   private createGround() {
-  // Main grass ground
+    // Generate a subtle grass texture locally so the scene does not depend on
+    // downloaded image assets.
+    const textureCanvas = document.createElement('canvas')
+    textureCanvas.width = 256
+    textureCanvas.height = 256
+    const textureContext = textureCanvas.getContext('2d')!
+    textureContext.fillStyle = '#60765d'
+    textureContext.fillRect(0, 0, 256, 256)
+    let seed = 9137
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296
+      return seed / 4294967296
+    }
+    for (let i = 0; i < 2600; i++) {
+      const shade = random() > 0.5 ? 1 : -1
+      textureContext.fillStyle = shade > 0
+        ? 'rgba(177, 194, 139, 0.13)'
+        : 'rgba(27, 55, 39, 0.14)'
+      textureContext.fillRect(random() * 256, random() * 256, 1 + random() * 2, 1)
+    }
+    const grassTexture = new THREE.CanvasTexture(textureCanvas)
+    grassTexture.wrapS = THREE.RepeatWrapping
+    grassTexture.wrapT = THREE.RepeatWrapping
+    grassTexture.repeat.set(18, 18)
+    grassTexture.colorSpace = THREE.SRGBColorSpace
+    grassTexture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
+
     const geometry = new THREE.PlaneGeometry(150, 150)
 
     const material = new THREE.MeshStandardMaterial({
-      color: 0x526b54
+      map: grassTexture,
+      color: 0xffffff,
+      roughness: 1
     })
 
     const ground = new THREE.Mesh(geometry, material)
@@ -326,7 +355,16 @@ export class GameWorld {
 
     this.scene.add(ground)
 
-    // Walking path helper
+    const pathMaterial = new THREE.MeshStandardMaterial({
+      color: 0xaaa99f,
+      roughness: 0.92
+    })
+    const edgingMaterial = new THREE.MeshStandardMaterial({
+      color: 0xd1cbbb,
+      roughness: 0.85
+    })
+
+    // Walking paths have a low stone curb and a warmer, less uniform surface.
     const createPath = (
       x: number,
       z: number,
@@ -335,10 +373,7 @@ export class GameWorld {
     ) => {
       const path = new THREE.Mesh(
         new THREE.PlaneGeometry(width, length),
-        new THREE.MeshStandardMaterial({
-          color: 0x999999,
-          roughness: 0.9
-        })
+        pathMaterial
       )
 
       path.rotation.x = -Math.PI / 2
@@ -346,6 +381,22 @@ export class GameWorld {
       path.receiveShadow = true
 
       this.scene.add(path)
+
+      const curbWidth = 0.16
+      const curbHeight = 0.12
+      for (const side of [-1, 1]) {
+        const curb = new THREE.Mesh(
+          new THREE.BoxGeometry(width > length ? width : curbWidth, curbHeight, width > length ? curbWidth : length),
+          edgingMaterial
+        )
+        curb.position.set(
+          x + (width > length ? 0 : side * (width / 2 + curbWidth / 2)),
+          curbHeight / 2,
+          z + (width > length ? side * (length / 2 + curbWidth / 2) : 0)
+        )
+        curb.receiveShadow = true
+        this.scene.add(curb)
+      }
     }
 
     // Main campus paths
@@ -451,6 +502,64 @@ export class GameWorld {
         this.scene.add(windowMesh)
       }
     }
+
+    // Give each campus block a readable base, roofline, and repeated facade
+    // rhythm while keeping the existing building layout intact.
+    const buildings = [
+      { x: -12, z: -5, width: 7, height: 6, depth: 8, color: 0x8c9a9d },
+      { x: 13, z: -8, width: 8, height: 10, depth: 7, color: 0xa39b8d }
+    ]
+    for (const building of buildings) {
+      const frontZ = building.z + building.depth / 2 + 0.06
+      const trim = new THREE.MeshStandardMaterial({ color: building.color, roughness: 0.82 })
+      const sill = new THREE.MeshStandardMaterial({ color: 0xe0ded4, roughness: 0.78 })
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(building.width + 0.18, 0.28, building.depth + 0.18), trim
+      )
+      base.position.set(building.x, 0.2, building.z)
+      base.castShadow = true
+      this.scene.add(base)
+
+      const roofline = new THREE.Mesh(
+        new THREE.BoxGeometry(building.width + 0.4, 0.24, building.depth + 0.4), sill
+      )
+      roofline.position.set(building.x, building.height + 0.12, building.z)
+      roofline.castShadow = true
+      this.scene.add(roofline)
+
+      const columns = building.width === 7 ? [-2, 0, 2] : [-2.7, 0, 2.7]
+      const rows = building.height === 6 ? [2, 4.5] : [2, 5, 8]
+      for (const column of columns) {
+        for (const row of rows) {
+          const windowMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.05, 1.35, 0.12), windowMaterial
+          )
+          windowMesh.position.set(building.x + column, row, frontZ)
+          windowMesh.castShadow = true
+          this.scene.add(windowMesh)
+
+          const frame = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 1.5, 0.08),
+            new THREE.MeshStandardMaterial({ color: 0xd5d4cb, roughness: 0.8 })
+          )
+          frame.position.set(building.x + column, row, frontZ - 0.07)
+          this.scene.add(frame)
+          // Re-add glazing in front of the shallow frame.
+          windowMesh.position.z = frontZ + 0.02
+        }
+      }
+    }
+
+    // Stone surround makes the main entrance read clearly from the path.
+    const entranceTrim = new THREE.MeshStandardMaterial({ color: 0xeee9dc, roughness: 0.82 })
+    for (const x of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.1, 0.3), entranceTrim)
+      pier.position.set(x, 1.55, -8.86)
+      this.scene.add(pier)
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.24, 0.3), entranceTrim)
+    lintel.position.set(0, 2.9, -8.86)
+    this.scene.add(lintel)
   }
 
   private createTree(x: number, z: number) {
@@ -466,17 +575,24 @@ export class GameWorld {
 
     this.scene.add(trunk)
 
-    const leaves = new THREE.Mesh(
-      new THREE.SphereGeometry(1.3, 12, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0x286b3a
-      })
-    )
-
-    leaves.position.set(x, 2.7, z)
-    leaves.castShadow = true
-
-    this.scene.add(leaves)
+    const foliageMaterial = new THREE.MeshStandardMaterial({
+      color: 0x356b43,
+      roughness: 0.92
+    })
+    for (const [offsetX, offsetY, offsetZ, scale] of [
+      [-0.48, 2.45, 0.08, 0.9],
+      [0.42, 2.55, -0.12, 1],
+      [0, 3.12, 0, 0.92]
+    ]) {
+      const crown = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.15 * scale, 1),
+        foliageMaterial
+      )
+      crown.position.set(x + offsetX, offsetY, z + offsetZ)
+      crown.castShadow = true
+      crown.receiveShadow = true
+      this.scene.add(crown)
+    }
 
     const treeBox = new THREE.Box3(
     new THREE.Vector3(x - 0.8, 0, z - 0.8),
@@ -487,10 +603,32 @@ this.obstacles.push(treeBox)
   }
 
   private createTrees() {
-    this.createTree(-5, 3)
-    this.createTree(5, 4)
-    this.createTree(-17, -10)
-    this.createTree(18, 5)
+    for (const [x, z] of [
+      [-5, 3], [5, 4], [-17, -10], [18, 5],
+      [-13, 9], [14, 14], [-21, 3], [22, -18], [8, 24]
+    ]) this.createTree(x, z)
+
+    // Small planted beds break up the open lawn around the main paths.
+    const bedMaterial = new THREE.MeshStandardMaterial({ color: 0x465b42, roughness: 1 })
+    const mulchMaterial = new THREE.MeshStandardMaterial({ color: 0x69543e, roughness: 1 })
+    for (const [x, z] of [[-11, 14], [11, 14], [-19, -1], [20, 10]]) {
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(5, 0.24, 2.2), bedMaterial)
+      bed.position.set(x, 0.12, z)
+      bed.receiveShadow = true
+      this.scene.add(bed)
+      const mulch = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.08, 1.85), mulchMaterial)
+      mulch.position.set(x, 0.28, z)
+      this.scene.add(mulch)
+      for (let i = 0; i < 5; i++) {
+        const shrub = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42 + (i % 2) * 0.08, 10, 8),
+          new THREE.MeshStandardMaterial({ color: i % 2 ? 0x527a4c : 0x688750, roughness: 1 })
+        )
+        shrub.position.set(x - 1.7 + i * 0.85, 0.65, z + (i % 2 ? 0.25 : -0.2))
+        shrub.castShadow = true
+        this.scene.add(shrub)
+      }
+    }
   }
 
   private createCampusProps() {
@@ -522,6 +660,7 @@ this.obstacles.push(treeBox)
       )
 
       lamp.position.set(5, 2.5, i * 10)
+      lamp.castShadow = true
 
       const bulb = new THREE.Mesh(
         new THREE.SphereGeometry(0.3),
@@ -531,6 +670,13 @@ this.obstacles.push(treeBox)
       bulb.position.set(5, 5.1, i * 10)
 
       this.scene.add(lamp, bulb)
+
+      const lantern = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.35, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0x29383a, metalness: 0.55, roughness: 0.38 })
+      )
+      lantern.position.set(5, 5.05, i * 10)
+      this.scene.add(lantern)
     }
 
     // Trash bins
