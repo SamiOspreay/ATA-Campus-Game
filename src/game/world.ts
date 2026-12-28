@@ -231,7 +231,11 @@ export class GameWorld {
 
       let location = 'MAIN CAMPUS'
 
-      if (Math.hypot(x, z + 12) < 12) {
+      if (Math.abs(x) < 5.3 && z < -9.35 && z > -14.7) {
+        location = 'MAIN BUILDING · ENTRY HALL'
+      } else if (Math.abs(x + 12) < 2.9 && z < -1.25 && z > -8.7) {
+        location = 'NORTH WING · ENTRY HALL'
+      } else if (Math.hypot(x, z + 12) < 12) {
         location = 'MAIN BUILDING AREA'
       } else if (Math.hypot(x + 12, z + 5) < 10) {
         location = 'SECONDARY BUILDING AREA'
@@ -463,11 +467,94 @@ export class GameWorld {
     this.obstacles.push(box)
   }
 
+  private createEnterableBuilding(
+    x: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    color: number,
+    entranceWidth = 2.6
+  ) {
+    const wallMaterial = new THREE.MeshStandardMaterial({ color, roughness: 0.88 })
+    const interiorMaterial = new THREE.MeshStandardMaterial({ color: 0xd7d5ca, roughness: 0.95 })
+    const halfWidth = width / 2
+    const halfDepth = depth / 2
+    const frontZ = z + halfDepth
+
+    const addWall = (wallWidth: number, wallHeight: number, wallDepth: number, px: number, py: number, pz: number) => {
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(wallWidth, wallHeight, wallDepth),
+        wallMaterial
+      )
+      wall.position.set(px, py, pz)
+      wall.castShadow = true
+      wall.receiveShadow = true
+      this.scene.add(wall)
+      this.obstacles.push(new THREE.Box3().setFromObject(wall))
+    }
+
+    // Leave a centered gap in the front wall for a walkable entrance.
+    const sideSpan = (width - entranceWidth) / 2
+    addWall(sideSpan, height, 0.28, x - (entranceWidth + sideSpan) / 2, height / 2, frontZ)
+    addWall(sideSpan, height, 0.28, x + (entranceWidth + sideSpan) / 2, height / 2, frontZ)
+    addWall(width, height, 0.28, x, height / 2, z - halfDepth)
+    addWall(0.28, height, depth, x - halfWidth, height / 2, z)
+    addWall(0.28, height, depth, x + halfWidth, height / 2, z)
+
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.4, 0.12, depth - 0.4),
+      interiorMaterial
+    )
+    floor.position.set(x, 0.02, z)
+    floor.receiveShadow = true
+    this.scene.add(floor)
+
+    // A restrained entry hall establishes the route through the building;
+    // detailed rooms and furnishings are reserved for later stages.
+    const runner = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.min(1.7, width - 1), 0.035, depth - 1.2),
+      new THREE.MeshStandardMaterial({ color: 0x547b79, roughness: 0.92 })
+    )
+    runner.position.set(x, 0.1, z)
+    runner.receiveShadow = true
+    this.scene.add(runner)
+
+    const ceiling = new THREE.Mesh(
+      new THREE.BoxGeometry(width - 0.3, 0.2, depth - 0.3),
+      new THREE.MeshStandardMaterial({ color: 0xe7e4d8, roughness: 0.9 })
+    )
+    ceiling.position.set(x, height - 0.12, z)
+    this.scene.add(ceiling)
+
+    const light = new THREE.PointLight(0xffe6bd, 18, Math.max(width, depth) * 1.7, 2)
+    light.position.set(x, height - 0.55, z)
+    this.scene.add(light)
+    const fixture = new THREE.Mesh(
+      new THREE.BoxGeometry(1.25, 0.08, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0xe8c987, emissive: 0xffd791, emissiveIntensity: 0.45 })
+    )
+    fixture.position.set(x, height - 0.28, z)
+    this.scene.add(fixture)
+
+    // Side piers and a header make the entrance easy to read from outside.
+    const pierMaterial = new THREE.MeshStandardMaterial({ color: 0xe3dfd2, roughness: 0.84 })
+    for (const side of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.15, 0.34), pierMaterial)
+      pier.position.set(x + side * (entranceWidth / 2 + 0.11), 1.575, frontZ + 0.01)
+      pier.castShadow = true
+      this.scene.add(pier)
+    }
+    const header = new THREE.Mesh(new THREE.BoxGeometry(entranceWidth + 0.44, 0.24, 0.34), pierMaterial)
+    header.position.set(x, 3.16, frontZ + 0.01)
+    this.scene.add(header)
+  }
+
     
 
   private createBuildings() {
-    this.createBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
-    this.createBuilding(-12, -5, 7, 6, 8, 0xb9c2c5)
+    this.createEnterableBuilding(0, -12, 12, 8, 6, 0xd5d0c4)
+    this.createEnterableBuilding(-12, -5, 7, 6, 8, 0xb9c2c5, 2.4)
     this.createBuilding(13, -8, 8, 10, 7, 0xc8c1b4)
   }
 
@@ -479,15 +566,14 @@ export class GameWorld {
       roughness: 0.2
     })
 
-    // Main entrance door
+    // The main door is shown swung open so its clear opening matches the
+    // collision gap in the facade.
     const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 2.5, 0.15),
-      new THREE.MeshStandardMaterial({
-        color: 0x493326
-      })
+      new THREE.BoxGeometry(1.5, 2.5, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x493326, roughness: 0.72 })
     )
-
-    door.position.set(0, 1.25, -8.92)
+    door.position.set(1.18, 1.25, -9.55)
+    door.rotation.y = Math.PI / 2
     this.scene.add(door)
 
     // Front windows
@@ -531,6 +617,7 @@ export class GameWorld {
       const rows = building.height === 6 ? [2, 4.5] : [2, 5, 8]
       for (const column of columns) {
         for (const row of rows) {
+          if (building.width === 7 && column === 0 && row === 2) continue
           const windowMesh = new THREE.Mesh(
             new THREE.BoxGeometry(1.05, 1.35, 0.12), windowMaterial
           )
@@ -546,6 +633,24 @@ export class GameWorld {
           this.scene.add(frame)
           // Re-add glazing in front of the shallow frame.
           windowMesh.position.z = frontZ + 0.02
+        }
+      }
+
+      if (building.width === 7) {
+        const doorLeaf = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 2.45, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x334a4b, metalness: 0.18, roughness: 0.58 })
+        )
+        doorLeaf.position.set(-10.82, 1.23, -1.55)
+        doorLeaf.rotation.y = Math.PI / 2
+        this.scene.add(doorLeaf)
+        for (const side of [-1, 1]) {
+          const pier = new THREE.Mesh(
+            new THREE.BoxGeometry(0.2, 2.95, 0.28),
+            new THREE.MeshStandardMaterial({ color: 0xe0ded4, roughness: 0.82 })
+          )
+          pier.position.set(-12 + side * 1.3, 1.475, -0.94)
+          this.scene.add(pier)
         }
       }
     }
